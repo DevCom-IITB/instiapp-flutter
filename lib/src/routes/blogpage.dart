@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:InstiApp/src/routes/blogslogin.dart';
 import 'package:flutter/material.dart';
 import 'package:InstiApp/src/api/model/post.dart';
+import 'package:InstiApp/src/api/model/blog_api.dart';
 import 'package:InstiApp/src/api/model/user.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/blog_bloc.dart';
@@ -19,22 +20,8 @@ import 'package:InstiApp/src/utils/responsivenew.dart';
 import 'dart:convert';
 import 'package:html/dom.dart' as html_dom;
 
-// How recent a post has to be to get the "New" pill.
 const Duration kNewPostWindow = Duration(hours: 12);
 
-/// Best-effort "is this post new" check.
-///
-/// Confirmed from post.dart: `Post.published` is just a plain `String?` --
-/// there's no separate raw/ISO timestamp field on the model, and no
-/// "mention" field either. So this has to work off the display string
-/// itself (e.g. "Thur, Nov 28, 22:53:02"), which has NO YEAR in it.
-///
-/// This is a workaround, not a proper fix: it assumes the current year,
-/// and rolls back a year if that would place the post in the future. That
-/// mostly works, but is ambiguous right at year boundaries (e.g. a post
-/// from ~12 months ago could misfire). The real fix is to have the API
-/// expose a raw ISO timestamp on Post -- worth flagging to whoever owns
-/// the backend if the "New" pill needs to be reliable.
 bool isPostNew(Post? post) {
   final DateTime? parsed = _parsePublishedDate(post?.published);
   if (parsed == null) return false;
@@ -44,12 +31,9 @@ bool isPostNew(Post? post) {
 DateTime? _parsePublishedDate(String? raw) {
   if (raw == null || raw.isEmpty) return null;
 
-  // In case `published` is ever a proper ISO 8601 / RFC 3339 string.
   final DateTime? iso = DateTime.tryParse(raw);
   if (iso != null) return iso;
 
-  // Fallback: parse the "EEE, MMM d, HH:mm:ss" shape seen in the UI today
-  // (e.g. "Thur, Nov 28, 22:53:02"), assuming the current year.
   const Map<String, int> monthMap = {
     'jan': 1,
     'feb': 2,
@@ -90,7 +74,46 @@ DateTime? _parsePublishedDate(String? raw) {
   return candidate;
 }
 
-// Small pill used for the "New" / "Mention" tags on a post header.
+String highlightHtml(String html, String? query) {
+  final normalizedQuery = query?.trim() ?? '';
+  if (html.isEmpty || normalizedQuery.length < 3) return html;
+
+  final pattern = RegExp(RegExp.escape(normalizedQuery), caseSensitive: false);
+  final fragment = html_parser.parseFragment(html);
+
+  void walk(html_dom.Node node) {
+    final children = node.nodes.toList();
+    for (final html_dom.Node child in children) {
+      if (child.nodeType == html_dom.Node.TEXT_NODE) {
+        final text = child.text ?? '';
+        if (pattern.hasMatch(text)) {
+          final sb = StringBuffer();
+          var last = 0;
+          for (final match in pattern.allMatches(text)) {
+            if (match.start > last) {
+              sb.write(HtmlEscape().convert(text.substring(last, match.start)));
+            }
+            sb.write('<span class="hl">');
+            sb.write(
+                HtmlEscape().convert(text.substring(match.start, match.end)));
+            sb.write('</span>');
+            last = match.end;
+          }
+          if (last < text.length) {
+            sb.write(HtmlEscape().convert(text.substring(last)));
+          }
+          child.replaceWith(html_parser.parseFragment(sb.toString()));
+        }
+      } else {
+        walk(child);
+      }
+    }
+  }
+
+  walk(fragment);
+  return fragment.outerHtml;
+}
+
 class BlogTagPill extends StatelessWidget {
   final String label;
   final Color color;
@@ -118,19 +141,22 @@ class BlogTagPill extends StatelessWidget {
   }
 }
 
-TextSpan highlight(String result, String query, BuildContext context) {
-  TextStyle posRes = TextStyle(
+TextSpan highlight(
+  String result,
+  String query,
+  BuildContext context, {
+  TextStyle? baseStyle,
+}) {
+  final TextStyle negRes = baseStyle ??
+      const TextStyle(
+        color: Colors.black,
+        fontSize: 16,
+        fontFamily: 'DM Sans',
+        fontWeight: FontWeight.w700,
+      );
+  final TextStyle posRes = negRes.copyWith(
     color: Colors.black,
-    backgroundColor: Color.fromRGBO(0, 94, 255, 0.5),
-    fontSize: 16,
-    fontFamily: 'DM Sans',
-    fontWeight: FontWeight.w700,
-  );
-  TextStyle negRes = TextStyle(
-    color: Colors.black,
-    fontSize: 16,
-    fontFamily: 'DM Sans',
-    fontWeight: FontWeight.w700,
+    backgroundColor: const Color.fromRGBO(0, 94, 255, 0.5),
   );
   if (result == "" || query == "") return TextSpan(text: result, style: negRes);
   result = result.replaceAll('\n', " ").replaceAll("  ", "");
@@ -157,13 +183,18 @@ TextSpan highlight(String result, String query, BuildContext context) {
         style: posRes,
       ),
       if (matchEnd < result.length)
-        highlight(result.substring(matchEnd), query, context),
+        highlight(
+          result.substring(matchEnd),
+          query,
+          context,
+          baseStyle: baseStyle,
+        ),
     ],
   );
 }
 
 class BlogPage extends StatefulWidget {
-  final int blogState; // 0: Placement, 1: Internship
+  final int blogState;
 
   const BlogPage({Key? key, this.blogState = 0}) : super(key: key);
 
@@ -172,7 +203,7 @@ class BlogPage extends StatefulWidget {
 }
 
 class _BlogPageState extends State<BlogPage> {
-  String view = 'normal'; // 'normal' or 'company wise'
+  String view = 'normal';
   TextEditingController? _searchFieldController;
   Set<String> _selectedRoles = <String>{};
   Set<String> _selectedDepartments = <String>{};
@@ -180,6 +211,7 @@ class _BlogPageState extends State<BlogPage> {
   late PostType postType;
   String? selectedDepartment;
   String? currquery = "";
+  Timer? _blogSearchDebounce;
   @override
   void initState() {
     super.initState();
@@ -197,7 +229,6 @@ class _BlogPageState extends State<BlogPage> {
       var bloc = BlocProvider.of(context)!.bloc;
       var blogBloc = bloc.getPostsBloc(postType);
 
-      // Initialize query and trigger the first refresh
       blogBloc?.query = "";
       blogBloc?.refresh();
 
@@ -211,8 +242,68 @@ class _BlogPageState extends State<BlogPage> {
     _focusNode.dispose();
     _placementScrollController?.dispose();
     _trainingScrollController?.dispose();
-    _yearPillHideTimer?.cancel();
+    _blogSearchDebounce?.cancel();
     super.dispose();
+  }
+
+  void _handleBlogSearchInput(
+    String value,
+    PostBloc blogBloc, {
+    bool immediate = false,
+  }) {
+    final normalizedQuery = value.trim();
+    setState(() => currquery = value);
+    _blogSearchDebounce?.cancel();
+
+    if (normalizedQuery.isEmpty) {
+      blogBloc.query = '';
+      if (view == 'normal') {
+        blogBloc.refresh(force: true, refreshThreadList: false);
+      } else {
+        blogBloc.refreshThreads(force: true);
+      }
+      return;
+    }
+
+    if (normalizedQuery.length < 3) {
+      blogBloc.query = '';
+      return;
+    }
+
+    void search() {
+      if (!mounted) return;
+      blogBloc.query = normalizedQuery;
+      if (view == 'normal') {
+        blogBloc.refresh(force: true, refreshThreadList: false);
+      } else {
+        blogBloc.refreshThreads(
+          force: true,
+          searchQuery: normalizedQuery,
+        );
+      }
+    }
+
+    if (immediate) {
+      search();
+    } else {
+      _blogSearchDebounce = Timer(const Duration(milliseconds: 350), search);
+    }
+  }
+
+  void _refreshSearchForView(PostBloc? blogBloc, String nextView) {
+    if (blogBloc == null) return;
+    _blogSearchDebounce?.cancel();
+    final normalizedQuery = currquery?.trim() ?? '';
+    final effectiveQuery = normalizedQuery.length >= 3 ? normalizedQuery : '';
+    blogBloc.query = effectiveQuery;
+    if (nextView == 'normal') {
+      blogBloc.refresh(force: true, refreshThreadList: false);
+    } else {
+      blogBloc.refreshThreads(
+        force: true,
+        searchQuery: effectiveQuery,
+      );
+    }
   }
 
   void setUrl() {
@@ -226,22 +317,6 @@ class _BlogPageState extends State<BlogPage> {
   ScrollController? _trainingScrollController;
   double isFabVisible = 0;
   IconData actionIcon = Icons.search_outlined;
-
-  // Floating "current year" pill for the company-wise view.
-  // Keys let us measure where each year header actually ended up on screen
-  // (no sticky-header package needed for a "fade in/out while scrolling"
-  // indicator -- we just need to know which section is at the top).
-  final Map<int, GlobalKey> _companyYearHeaderKeys = {};
-  final GlobalKey _companyListViewportKey = GlobalKey();
-  int? _visibleYear;
-  double _yearPillOpacity = 0;
-  Timer? _yearPillHideTimer;
-
-  // Google Photos-style draggable scrollbar for the company-wise view.
-  // _companyScrollFraction tracks where the thumb sits (0 = top, 1 =
-  // bottom); it follows normal scrolling too, not just dragging.
-  double _companyScrollFraction = 0.0;
-  bool _isDraggingYearScrollbar = false;
 
   ScrollController? get _activeScrollController {
     return postType == PostType.Placement
@@ -257,70 +332,12 @@ class _BlogPageState extends State<BlogPage> {
             controller.offset > 100;
     setState(() => isFabVisible = visible ? 1 : 0);
 
-    if (view == 'company') {
-      _updateVisibleYearIndicator();
-      // Keep the scrollbar thumb in sync with normal scrolling too, but
-      // don't fight the user's finger while they're actively dragging it.
-      if (!_isDraggingYearScrollbar) {
-        final double maxExtent = controller.position.maxScrollExtent;
-        final double fraction = maxExtent > 0
-            ? (controller.offset / maxExtent).clamp(0.0, 1.0)
-            : 0.0;
-        if ((fraction - _companyScrollFraction).abs() > 0.001) {
-          setState(() => _companyScrollFraction = fraction);
-        }
-      }
+    if (view == 'company wise' &&
+        controller.position.pixels >=
+            controller.position.maxScrollExtent -
+                Responsive.height(300, context)) {
+      BlocProvider.of(context)?.bloc.getPostsBloc(postType)?.loadMoreThreads();
     }
-  }
-
-  // Finds the year header that's scrolled up to (or past) the top of the
-  // list viewport, shows the floating pill for it, and schedules the pill
-  // to fade back out shortly after scrolling settles (unless the
-  // scrollbar is actively being held, in which case it should just stay).
-  void _updateVisibleYearIndicator() {
-    const double topThreshold = 12; // relative to the list's own viewport
-    final RenderObject? viewport =
-        _companyListViewportKey.currentContext?.findRenderObject();
-    if (viewport is! RenderBox || !viewport.attached) return;
-
-    int? matchedYear;
-    double? matchedY;
-
-    for (final entry in _companyYearHeaderKeys.entries) {
-      final renderObject = entry.value.currentContext?.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.attached) continue;
-      final double y =
-          renderObject.localToGlobal(Offset.zero, ancestor: viewport).dy;
-      if (y <= topThreshold && (matchedY == null || y > matchedY!)) {
-        matchedYear = entry.key;
-        matchedY = y;
-      }
-    }
-
-    if (matchedYear == null) return;
-
-    if (matchedYear != _visibleYear || _yearPillOpacity == 0) {
-      setState(() {
-        _visibleYear = matchedYear;
-        _yearPillOpacity = 1;
-      });
-    }
-
-    if (_isDraggingYearScrollbar) return; // stay visible while held
-
-    _yearPillHideTimer?.cancel();
-    _yearPillHideTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _yearPillOpacity = 0);
-    });
-  }
-
-  // Jumps the active list to the given fraction (0..1) of its scroll
-  // extent -- used by the draggable year scrollbar.
-  void _seekCompanyListToFraction(double fraction) {
-    final controller = _activeScrollController;
-    if (controller == null || !controller.hasClients) return;
-    final double maxExtent = controller.position.maxScrollExtent;
-    controller.jumpTo((fraction * maxExtent).clamp(0.0, maxExtent));
   }
 
   bool firstBuild = true;
@@ -474,7 +491,6 @@ class _BlogPageState extends State<BlogPage> {
                                             height:
                                                 Responsive.height(18, context),
                                             decoration: BoxDecoration(
-                                              // shape: BoxShape.circle,
                                               borderRadius:
                                                   BorderRadius.circular(4),
                                               border: Border.all(
@@ -547,10 +563,6 @@ class _BlogPageState extends State<BlogPage> {
                                       fontSize: Responsive.text(18, context),
                                       fontFamily: 'DM Sans',
                                       fontWeight: FontWeight.w700,
-                                      // decoration: TextDecoration.underline,
-                                      // decorationStyle:
-                                      // TextDecorationStyle.dotted,
-                                      // decorationColor: Colors.black,
                                     ),
                                   ),
                                 ),
@@ -675,53 +687,6 @@ class _BlogPageState extends State<BlogPage> {
   }
 
   List<Post>? threads;
-  // ...existing code...
-  String highlightHtml(String html, String? query) {
-    if (html.isEmpty) return html;
-    if (query == null) query = "";
-    if (query.length < 4) return html;
-    if (query.length > 32) return html;
-    final q = query.trim();
-    if (q.isEmpty) return html;
-
-    final pattern = RegExp(RegExp.escape(q), caseSensitive: false);
-    final fragment = html_parser.parseFragment(html);
-
-    void walk(html_dom.Node node) {
-      final children = node.nodes.toList();
-      for (final html_dom.Node child in children) {
-        // Text node
-        if (child.nodeType == html_dom.Node.TEXT_NODE) {
-          final text = child.text ?? "";
-          if (pattern.hasMatch(text)) {
-            final sb = StringBuffer();
-            int last = 0;
-            for (final m in pattern.allMatches(text)) {
-              if (m.start > last) {
-                sb.write(HtmlEscape().convert(text.substring(last, m.start)));
-              }
-              sb.write('<span class="hl">');
-              sb.write(HtmlEscape().convert(text.substring(m.start, m.end)));
-              sb.write('</span>');
-              last = m.end;
-            }
-            if (last < text.length) {
-              sb.write(HtmlEscape().convert(text.substring(last)));
-            }
-            // replace the text node with parsed fragments containing spans
-            child.replaceWith(html_parser.parseFragment(sb.toString()));
-          }
-        } else {
-          // Recurse into element nodes
-          walk(child);
-        }
-      }
-    }
-
-    walk(fragment);
-    return fragment.outerHtml;
-  }
-
   @override
   Widget build(BuildContext context) {
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
@@ -743,7 +708,7 @@ class _BlogPageState extends State<BlogPage> {
               if ((snapshot.hasData && snapshot.data != null) && isLoggedIn) {
                 return Scaffold(
                   floatingActionButton: AnimatedOpacity(
-                    opacity: isFabVisible, // 1 = visible, 0 = hidden
+                    opacity: isFabVisible,
                     duration: Duration(milliseconds: 200),
                     child: IgnorePointer(
                       ignoring: isFabVisible == 0,
@@ -792,7 +757,7 @@ class _BlogPageState extends State<BlogPage> {
                                       onPressed: () {
                                         Navigator.of(context)
                                             .pushNamedAndRemoveUntil(
-                                          '/feed', //navigate to homepage
+                                          '/feed',
                                           (route) => false,
                                         );
                                       },
@@ -864,27 +829,20 @@ class _BlogPageState extends State<BlogPage> {
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
                                   ),
-                                  onChanged: (query) async {
-                                    setState(() {
-                                      currquery = query;
-                                    });
-                                    if ((postType != PostType.ChatBot &&
-                                            query.length >= 4) ||
-                                        query.length == 0) {
-                                      blogBloc!.query = query;
-                                      await blogBloc.refresh(
-                                          force: query.isEmpty);
+                                  onChanged: (query) {
+                                    if (blogBloc != null) {
+                                      _handleBlogSearchInput(query, blogBloc);
                                     }
                                   },
-                                  onSubmitted: (query) async {
-                                    setState(() {
-                                      currquery = query;
-                                    });
-                                    blogBloc!.query = query;
-                                    await blogBloc.refresh(
-                                        force: query.isEmpty);
+                                  onSubmitted: (query) {
+                                    if (blogBloc != null) {
+                                      _handleBlogSearchInput(
+                                        query,
+                                        blogBloc,
+                                        immediate: true,
+                                      );
+                                    }
                                   },
-                                  // autofocus: true,
                                   maxLines: 1,
                                 ),
                               ),
@@ -895,11 +853,9 @@ class _BlogPageState extends State<BlogPage> {
                                   onTap: () {
                                     _searchFieldController?.clear();
                                     _focusNode.unfocus();
-                                    blogBloc!.query = '';
-                                    blogBloc.refresh();
-                                    setState(() {
-                                      currquery = "";
-                                    });
+                                    if (blogBloc != null) {
+                                      _handleBlogSearchInput('', blogBloc);
+                                    }
                                   },
                                   child: Padding(
                                     padding: EdgeInsets.all(
@@ -1037,6 +993,10 @@ class _BlogPageState extends State<BlogPage> {
                                               setState(() {
                                                 view = 'normal';
                                               });
+                                              _refreshSearchForView(
+                                                blogBloc,
+                                                'normal',
+                                              );
                                             }),
                                       ),
                                       SizedBox(
@@ -1073,6 +1033,10 @@ class _BlogPageState extends State<BlogPage> {
                                               setState(() {
                                                 view = 'company wise';
                                               });
+                                              _refreshSearchForView(
+                                                blogBloc,
+                                                'company wise',
+                                              );
                                             }),
                                       ),
                                     ],
@@ -1088,69 +1052,30 @@ class _BlogPageState extends State<BlogPage> {
                 );
               } else {
                 return BlogsLogin();
-                // return ListView(
-                //   children: <Widget>[
-                //     TitleWithBackButton(
-                //       child: Column(
-                //         crossAxisAlignment: CrossAxisAlignment.start,
-                //         children: <Widget>[
-                //           Text(
-                //             "Blogs",
-                //             style: theme.textTheme.displaySmall,
-                //           ),
-                //         ],
-                //       ),
-                //     ),
-                //     Center(
-                //       child: Padding(
-                //         padding: const EdgeInsets.all(28.0),
-                //         child: Text(
-                //           "You must be logged in to view Blogs",
-                //           style: theme.textTheme.titleLarge,
-                //           textAlign: TextAlign.center,
-                //         ),
-                //       ),
-                //     ),
-                //   ],
-                // );
               }
             },
           )),
     );
   }
 
-  // Groups posts first by year, then by company within each year.
-  //
-  // Same caveat as `isPostNew`: `published` has no year in it, so this
-  // reuses the same best-effort parser and can really only distinguish
-  // "this year" vs "last year" reliably, not a true multi-year archive.
-  // Posts with an unparseable date fall back to the current year.
-  Map<int, Map<String, List<Post>>> groupPostsByYearAndCompany(
-      List<Post> posts) {
-    final Map<int, Map<String, List<Post>>> result = {};
-    final int fallbackYear = DateTime.now().year;
-    for (final post in posts) {
-      final DateTime? parsed = _parsePublishedDate(post.published);
-      final int year = parsed?.year ?? fallbackYear;
-      final String company = extractCompanyName(post.title ?? '');
-      result.putIfAbsent(year, () => <String, List<Post>>{});
-      result[year]!.putIfAbsent(company, () => <Post>[]);
-      result[year]![company]!.add(post);
-    }
-    return result;
-  }
-
-  String extractCompanyName(String title) {
-    if (title.contains('|')) {
-      return title.split('|')[0].trim();
-    }
-    return title.trim();
-  }
-
   Widget _buildTabContent(
       PostType tabPostType, BuildContext context, blogBloc) {
     var bloc = BlocProvider.of(context)!.bloc;
     var tabBlogBloc = bloc.getPostsBloc(tabPostType);
+    final searchQuery = currquery?.trim() ?? '';
+
+    if (searchQuery.isNotEmpty && searchQuery.length < 3) {
+      return Center(
+        child: Text(
+          'Enter at least 3 characters to search',
+          style: TextStyle(
+            fontSize: Responsive.text(14.0, context),
+            fontFamily: 'DM Sans',
+            color: Colors.black54,
+          ),
+        ),
+      );
+    }
 
     if (view == 'normal') {
       return StreamBuilder<UnmodifiableListView<Post>>(
@@ -1166,7 +1091,10 @@ class _BlogPageState extends State<BlogPage> {
           final int totalItemCount = baseCount + 1;
 
           return RefreshIndicator(
-            onRefresh: () => blogBloc.refresh(force: tabBlogBloc.query.isEmpty),
+            onRefresh: () => tabBlogBloc.refresh(
+              force: true,
+              refreshThreadList: false,
+            ),
             child: ListView.builder(
               controller: tabPostType == PostType.Placement
                   ? _placementScrollController
@@ -1180,180 +1108,84 @@ class _BlogPageState extends State<BlogPage> {
         },
       );
     } else {
-      // Company wise view
-      return StreamBuilder<UnmodifiableListView<Post>>(
-        stream: tabBlogBloc!.blog,
-        builder: (BuildContext context,
-            AsyncSnapshot<UnmodifiableListView<Post>> snapshot) {
-          final List<Post> posts = snapshot.data?.toList() ?? [];
-          final Map<int, Map<String, List<Post>>> yearMap =
-              groupPostsByYearAndCompany(posts);
-          final List<int> years = yearMap.keys.toList()
-            ..sort((a, b) => b.compareTo(a));
-
-          // Keep the header-key map in sync with what's actually on screen
-          // right now, so the scroll listener isn't measuring stale keys.
-          _companyYearHeaderKeys
-              .removeWhere((year, _) => !years.contains(year));
-          for (final year in years) {
-            _companyYearHeaderKeys.putIfAbsent(year, () => GlobalKey());
-          }
-
-          return LayoutBuilder(builder: (context, constraints) {
-            final double trackHeight = constraints.maxHeight;
-            final double thumbHeight = Responsive.height(48.0, context);
-            final double thumbTravel =
-                (trackHeight - thumbHeight).clamp(0.0, double.infinity);
-            final double thumbTop = thumbTravel * _companyScrollFraction;
-            final String labelText =
-                '${_visibleYear ?? (years.isNotEmpty ? years.first : '')}';
-
-            void seekFromLocalDy(double localDy) {
-              final double fraction = thumbTravel > 0
-                  ? ((localDy - thumbHeight / 2) / thumbTravel)
-                  : 0.0;
-              final double clamped = fraction.clamp(0.0, 1.0);
-              setState(() => _companyScrollFraction = clamped);
-              _seekCompanyListToFraction(clamped);
-            }
-
-            return Stack(
-              key: _companyListViewportKey,
-              children: [
-                ListView(
-                  controller: tabPostType == PostType.Placement
-                      ? _placementScrollController
-                      : _trainingScrollController,
-                  children: <Widget>[
-                    for (final year in years) ...[
-                      Container(
-                        key: _companyYearHeaderKeys[year],
-                        margin: EdgeInsets.only(
-                          left: Responsive.width(19.0, context),
-                          top: Responsive.height(8.0, context),
-                          bottom: Responsive.height(8.0, context),
-                        ),
-                        child: Text(
-                          '$year',
-                          style: TextStyle(
-                            fontSize: Responsive.text(20.0, context),
-                            fontFamily: 'DM Sans',
-                            fontWeight: FontWeight.w700,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      for (final entry in yearMap[year]!.entries)
-                        Blogthread(entry.value, entry.key),
-                    ],
-                  ],
-                ),
-                // Label bubble -- follows the thumb vertically, matches the
-                // Google Photos "date while scrubbing" look. Bigger/bolder
-                // while actively held, small pill otherwise.
-                Positioned(
-                  top: (thumbTop - Responsive.height(8.0, context))
-                      .clamp(0.0, double.infinity),
-                  right: Responsive.width(28.0, context),
-                  child: IgnorePointer(
-                    child: AnimatedOpacity(
-                      opacity: _yearPillOpacity,
-                      duration: const Duration(milliseconds: 150),
-                      child: AnimatedScale(
-                        scale: _isDraggingYearScrollbar ? 1.0 : 0.85,
-                        duration: const Duration(milliseconds: 150),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: Responsive.width(
-                                _isDraggingYearScrollbar ? 18.0 : 14.0,
-                                context),
-                            vertical: Responsive.height(
-                                _isDraggingYearScrollbar ? 10.0 : 8.0, context),
-                          ),
-                          decoration: BoxDecoration(
-                            color: _isDraggingYearScrollbar
-                                ? const Color.fromRGBO(48, 111, 220, 1)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            labelText,
-                            style: TextStyle(
-                              fontSize: Responsive.text(
-                                  _isDraggingYearScrollbar ? 16.0 : 14.0,
-                                  context),
-                              fontFamily: 'DM Sans',
-                              fontWeight: FontWeight.w700,
-                              color: _isDraggingYearScrollbar
-                                  ? Colors.white
-                                  : Colors.black,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Draggable track -- press and hold anywhere along the right
-                // edge to scrub through the list; the thumb + label follow.
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: Responsive.width(28.0, context),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTapDown: (details) =>
-                        seekFromLocalDy(details.localPosition.dy),
-                    onVerticalDragStart: (details) {
-                      _yearPillHideTimer?.cancel();
-                      setState(() {
-                        _isDraggingYearScrollbar = true;
-                        _yearPillOpacity = 1;
-                      });
-                      seekFromLocalDy(details.localPosition.dy);
+      return StreamBuilder<bool>(
+        stream: tabBlogBloc!.threadsLoading,
+        builder: (context, loadingSnapshot) {
+          final isLoading = loadingSnapshot.data ?? false;
+          return StreamBuilder<String?>(
+            stream: tabBlogBloc.threadError,
+            builder: (context, errorSnapshot) {
+              final error = errorSnapshot.data;
+              return StreamBuilder<UnmodifiableListView<BlogThread>>(
+                stream: tabBlogBloc.threads,
+                builder: (BuildContext context,
+                    AsyncSnapshot<UnmodifiableListView<BlogThread>> snapshot) {
+                  final threads = snapshot.data?.toList() ?? <BlogThread>[];
+                  final emptyMessage = isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : error != null
+                          ? Center(
+                              child: Text('Could not load threads: $error'))
+                          : searchQuery.length >= 3
+                              ? const Center(
+                                  child: Text('No matching threads found'))
+                              : const SizedBox.shrink();
+                  return NotificationListener<ScrollMetricsNotification>(
+                    onNotification: (notification) {
+                      if (notification.metrics.extentAfter <=
+                          Responsive.height(300, context)) {
+                        tabBlogBloc.loadMoreThreads();
+                      }
+                      return false;
                     },
-                    onVerticalDragUpdate: (details) =>
-                        seekFromLocalDy(details.localPosition.dy),
-                    onVerticalDragEnd: (details) {
-                      setState(() => _isDraggingYearScrollbar = false);
-                      _yearPillHideTimer?.cancel();
-                      _yearPillHideTimer =
-                          Timer(const Duration(milliseconds: 900), () {
-                        if (mounted) setState(() => _yearPillOpacity = 0);
-                      });
-                    },
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
+                    child: RefreshIndicator(
+                      onRefresh: () => tabBlogBloc.refreshThreads(
+                        force: true,
+                        searchQuery: searchQuery.length >= 3 ? searchQuery : '',
+                      ),
+                      child: ListView(
+                        controller: tabPostType == PostType.Placement
+                            ? _placementScrollController
+                            : _trainingScrollController,
                         padding: EdgeInsets.only(
-                            right: Responsive.width(6.0, context)),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          margin: EdgeInsets.only(top: thumbTop),
-                          width: _isDraggingYearScrollbar ? 6 : 4,
-                          height: thumbHeight,
-                          decoration: BoxDecoration(
-                            color: _isDraggingYearScrollbar
-                                ? const Color.fromRGBO(48, 111, 220, 1)
-                                : const Color.fromRGBO(0, 0, 0, 0.2),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                          bottom: Responsive.height(16, context),
                         ),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          if (threads.isEmpty) ...[
+                            SizedBox(height: Responsive.height(220, context)),
+                            emptyMessage,
+                          ],
+                          if (threads.isNotEmpty && error != null)
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child:
+                                  Text('Could not load more threads: $error'),
+                            ),
+                          if (threads.isNotEmpty && isLoading)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            ),
+                          for (final thread in threads)
+                            Blogthread(
+                              thread.posts,
+                              thread.companyName,
+                              searchQuery: searchQuery,
+                              key: ValueKey(
+                                '${thread.id}-${thread.latestPostDate}-$searchQuery',
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-                ),
-              ],
-            );
-          });
+                  );
+                },
+              );
+            },
+          );
         },
       );
     }
@@ -1474,11 +1306,6 @@ class _BlogPageState extends State<BlogPage> {
                                       height: Responsive.height(1.0, context),
                                       fontWeight: FontWeight.w700,
                                     ),
-                                    // style: TextStyle(
-                                    //   fontSize: 16,
-                                    //   fontFamily: 'DM Sans',
-                                    //   fontWeight: FontWeight.w700,
-                                    // ),
                                   ),
                                 ),
                               ),
@@ -1640,30 +1467,58 @@ class CircularProgressIndicatorExtended extends StatelessWidget {
 }
 
 class Blogthread extends StatefulWidget {
-  const Blogthread(this.posts, this.CompanyName);
+  const Blogthread(
+    this.posts,
+    this.CompanyName, {
+    Key? key,
+    this.searchQuery = '',
+  }) : super(key: key);
   final List<Post>? posts;
   final String CompanyName;
+  final String searchQuery;
   @override
   _BlogthreadState createState() => _BlogthreadState();
 }
 
 class _BlogthreadState extends State<Blogthread> {
-  // Indices of posts currently expanded within the shared card.
-  // Multiple can be open at once -- opening one no longer closes the others.
-  Set<int> expandedIndices = {0};
+  late Set<int> expandedIndices = _initialExpandedIndices();
+
+  Set<int> _initialExpandedIndices() {
+    final posts = widget.posts ?? const <Post>[];
+    if (widget.searchQuery.trim().length < 3) return {0};
+    return posts
+        .asMap()
+        .entries
+        .where(
+          (entry) =>
+              entry.value is ApiBlogPost &&
+              apiBlogPostMatchesQuery(
+                entry.value as ApiBlogPost,
+                widget.searchQuery,
+              ),
+        )
+        .map((entry) => entry.key)
+        .toSet();
+  }
 
   String extractDepartmentName(String title) {
+    final openBracket = title.lastIndexOf('[');
+    final closeBracket = title.lastIndexOf(']');
+    if (openBracket >= 0 && closeBracket > openBracket) {
+      return title.substring(openBracket + 1, closeBracket).trim();
+    }
     if (title.contains('|')) {
       return title.split('|')[1].trim();
     }
     return '';
   }
 
-  // Subject/label shown on each post row, e.g. "Interview Shortlist",
-  // "Interview Waitlist", "Second Round Shortlist".
-  // NOTE: reusing the same '|' split as extractDepartmentName for now --
-  // this will be revisited in the "post card header redesign" part.
   String extractSubject(String title) {
+    final openBracket = title.lastIndexOf('[');
+    final closeBracket = title.lastIndexOf(']');
+    if (openBracket >= 0 && closeBracket > openBracket) {
+      return title.substring(openBracket + 1, closeBracket).trim();
+    }
     if (title.contains('|')) {
       final parts = title.split('|');
       return parts.length > 1 ? parts[1].trim() : title.trim();
@@ -1717,50 +1572,37 @@ class _BlogthreadState extends State<Blogthread> {
                             mainAxisAlignment: MainAxisAlignment.start,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          Text(
-                            widget.CompanyName,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontFamily: 'DM Sans',
-                              fontWeight: FontWeight.w700,
-                              height: 1,
+                          RichText(
+                            text: highlight(
+                              widget.CompanyName,
+                              widget.searchQuery,
+                              context,
+                              baseStyle: const TextStyle(
+                                fontSize: 20,
+                                fontFamily: 'DM Sans',
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                                color: Colors.black,
+                              ),
                             ),
                           ),
-                          Text(
-                            extractDepartmentName(posts.isNotEmpty
-                                ? (posts.first.title ?? '')
-                                : ''),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontFamily: 'DM Sans',
-                              fontWeight: FontWeight.w700,
+                          RichText(
+                            text: highlight(
+                              extractDepartmentName(
+                                posts.isNotEmpty
+                                    ? (posts.first.title ?? '')
+                                    : '',
+                              ),
+                              widget.searchQuery,
+                              context,
+                              baseStyle: const TextStyle(
+                                fontSize: 16,
+                                fontFamily: 'DM Sans',
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black,
+                              ),
                             ),
                           ),
-
-                          // "view company timeline" row -- removed from
-                          // the UI for now (kept here, commented out, in
-                          // case it needs to come back).
-                          // Row(
-                          //   children: [
-                          //     SvgPicture.asset(
-                          //       'assets/blogs/clock.svg',
-                          //       height: 18,
-                          //       width: 18,
-                          //       fit: BoxFit.none,
-                          //     ),
-                          //     const SizedBox(width: 4),
-                          //     Text(
-                          //       'view company timeline',
-                          //       style: TextStyle(
-                          //         color: const Color.fromRGBO(48, 111, 220, 1),
-                          //         fontSize: 16,
-                          //         fontFamily: 'DM Sans',
-                          //         fontWeight: FontWeight.w700,
-                          //         decoration: TextDecoration.underline,
-                          //       ),
-                          //     ),
-                          //   ],
-                          // ),
                         ])),
                     const SizedBox(width: 16),
                     SizedBox(
@@ -1784,8 +1626,6 @@ class _BlogthreadState extends State<Blogthread> {
                     )
                   ])),
               const SizedBox(height: 12),
-              // All posts for this company now live inside ONE shared card,
-              // instead of each post getting its own bordered box.
               if (posts.isNotEmpty) _buildSharedCard(context, posts),
             ],
           ),
@@ -1815,6 +1655,7 @@ class _BlogthreadState extends State<Blogthread> {
                   post: posts[i],
                   isExpanded: expandedIndices.contains(i),
                   subject: extractSubject(posts[i].title ?? ''),
+                  searchQuery: widget.searchQuery,
                   onToggle: () {
                     setState(() {
                       if (expandedIndices.contains(i)) {
@@ -1846,10 +1687,8 @@ class Companywiseblog extends StatelessWidget {
   final Post? post;
   final bool isExpanded;
   final String subject;
+  final String searchQuery;
   final VoidCallback onToggle;
-  // TODO: post.dart has no "mention" field at all, so this is always false
-  // for now. Once you decide what defines a mention (tagged role/dept on
-  // the post? current user's roll no. in the content?), wire it in here.
   final bool isMention;
 
   const Companywiseblog({
@@ -1857,6 +1696,7 @@ class Companywiseblog extends StatelessWidget {
     required this.post,
     required this.isExpanded,
     required this.subject,
+    this.searchQuery = '',
     required this.onToggle,
     this.isMention = false,
   }) : super(key: key);
@@ -1869,7 +1709,6 @@ class Companywiseblog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isExpanded) {
-      // Collapsed: flat row, just the subject label + a chevron pointing down.
       return InkWell(
         onTap: onToggle,
         child: Padding(
@@ -1878,18 +1717,10 @@ class Companywiseblog extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  subject,
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontSize: 16,
-                    fontFamily: 'DM Sans',
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: RichText(
+                  text: highlight(subject, searchQuery, context),
                 ),
               ),
-              // TODO: swap for a proper chevron-down.svg asset if you have
-              // one -- rotating chevron-right.svg as a stand-in for now.
               Transform.rotate(
                 angle: 0,
                 child: SvgPicture.asset(
@@ -1905,7 +1736,6 @@ class Companywiseblog extends StatelessWidget {
       );
     }
 
-    // Expanded: subject header (tap chevron to collapse) + date + content.
     return Padding(
       padding: const EdgeInsets.only(left: 18, right: 16, top: 16, bottom: 16),
       child: Column(
@@ -1922,14 +1752,8 @@ class Companywiseblog extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      Text(
-                        subject,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontFamily: 'DM Sans',
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black,
-                        ),
+                      RichText(
+                        text: highlight(subject, searchQuery, context),
                       ),
                       if (showNew)
                         const BlogTagPill(
@@ -1947,7 +1771,6 @@ class Companywiseblog extends StatelessWidget {
                 const SizedBox(width: 8),
                 InkWell(
                   onTap: onToggle,
-                  // TODO: swap for chevron-up.svg if available.
                   child: Transform.rotate(
                     angle: math.pi,
                     child: SvgPicture.asset(
@@ -1974,7 +1797,7 @@ class Companywiseblog extends StatelessWidget {
           const SizedBox(height: 8),
           Container(
             child: CommonHtml(
-              data: post?.content,
+              data: highlightHtml(post?.content ?? '', searchQuery),
               defaultTextStyle:
                   Theme.of(context).textTheme.bodyMedium ?? const TextStyle(),
             ),

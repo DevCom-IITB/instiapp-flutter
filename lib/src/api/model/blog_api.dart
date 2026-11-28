@@ -66,6 +66,12 @@ class ApiBlogPost extends Post {
           link: link,
         );
 
+  String get internshipDisplayTitle {
+    final role = extractedData['role'];
+    if (role is! String || role.trim().isEmpty) return rawCompanyName;
+    return '$rawCompanyName [${role.trim()}]';
+  }
+
   factory ApiBlogPost.fromJson(Map<String, dynamic> json) {
     final extractedData = Map<String, dynamic>.from(
       (json['extracted_data'] as Map?) ?? const {},
@@ -88,11 +94,46 @@ class ApiBlogPost extends Post {
   }
 }
 
+bool apiBlogPostMatchesQuery(ApiBlogPost post, String query) {
+  final normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length < 3) return false;
+
+  final searchableValues = <String>[
+    post.rawCompanyName,
+    post.title ?? '',
+    post.content ?? '',
+    post.link ?? '',
+    post.postType,
+    post.postTypeDisplay,
+    post.companySlug,
+    ..._stringValues(post.extractedData),
+  ];
+  return searchableValues.any(
+    (value) => value.toLowerCase().contains(normalizedQuery),
+  );
+}
+
+Iterable<String> _stringValues(dynamic value) sync* {
+  if (value is String) {
+    yield value;
+  } else if (value is Map) {
+    for (final nestedValue in value.values) {
+      yield* _stringValues(nestedValue);
+    }
+  } else if (value is Iterable) {
+    for (final nestedValue in value) {
+      yield* _stringValues(nestedValue);
+    }
+  }
+}
+
 class BlogThread {
   final int id;
   final String companyName;
   final String companySlug;
   final String firstPostDate;
+  final String lastPostDate;
+  final String latestPostDate;
   final String category;
   final String role;
   final String domain;
@@ -104,6 +145,8 @@ class BlogThread {
     required this.companyName,
     required this.companySlug,
     required this.firstPostDate,
+    required this.lastPostDate,
+    required this.latestPostDate,
     required this.category,
     required this.role,
     required this.domain,
@@ -111,29 +154,110 @@ class BlogThread {
     required this.posts,
   });
 
-  factory BlogThread.fromJson(Map<String, dynamic> json) => BlogThread(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        companyName: json['company_name'] as String? ?? '',
-        companySlug: json['company_slug'] as String? ?? '',
-        firstPostDate: json['first_post_date'] as String? ?? '',
-        category: json['category'] as String? ?? '',
-        role: json['role'] as String? ?? '',
-        domain: json['domain'] as String? ?? '',
-        details: Map<String, dynamic>.from(json)
-          ..removeWhere((key, _) => const {
-                'id',
-                'company_name',
-                'company_slug',
-                'first_post_date',
-                'category',
-                'role',
-                'domain',
-                'posts',
-              }.contains(key)),
-        posts: (json['posts'] as List<dynamic>? ?? [])
-            .map((item) => ApiBlogPost.fromJson(item as Map<String, dynamic>))
-            .toList(),
-      );
+  factory BlogThread.fromJson(Map<String, dynamic> json) {
+    final posts = sortApiBlogPostsByPublished(
+      (json['posts'] as List<dynamic>? ?? [])
+          .map((item) => ApiBlogPost.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+
+    return BlogThread(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      companyName: json['company_name'] as String? ?? '',
+      companySlug: json['company_slug'] as String? ?? '',
+      firstPostDate: json['first_post_date'] as String? ?? '',
+      lastPostDate: json['last_post_date'] as String? ?? '',
+      latestPostDate: _newestPostDate(posts),
+      category: json['category'] as String? ?? '',
+      role: json['role'] as String? ?? '',
+      domain: json['domain'] as String? ?? '',
+      details: Map<String, dynamic>.from(json)
+        ..removeWhere((key, _) => const {
+              'id',
+              'company_name',
+              'company_slug',
+              'first_post_date',
+              'last_post_date',
+              'category',
+              'role',
+              'domain',
+              'posts',
+            }.contains(key)),
+      posts: posts,
+    );
+  }
+}
+
+List<ApiBlogPost> sortApiBlogPostsByPublished(List<ApiBlogPost> posts) {
+  final indexedPosts = posts.asMap().entries.toList()
+    ..sort((left, right) {
+      final leftDate = DateTime.tryParse(left.value.published ?? '');
+      final rightDate = DateTime.tryParse(right.value.published ?? '');
+      if (leftDate == null && rightDate == null) {
+        return left.key.compareTo(right.key);
+      }
+      if (leftDate == null) return 1;
+      if (rightDate == null) return -1;
+      final byDate = rightDate.compareTo(leftDate);
+      return byDate != 0 ? byDate : left.key.compareTo(right.key);
+    });
+  return indexedPosts.map((entry) => entry.value).toList();
+}
+
+String _newestPostDate(List<ApiBlogPost> posts) {
+  for (final post in posts) {
+    if (DateTime.tryParse(post.published ?? '') != null) {
+      return post.published ?? '';
+    }
+  }
+  return '';
+}
+
+List<BlogThread> splitBlogThreadByPostYear(BlogThread thread) {
+  if (thread.posts.isEmpty) return [thread];
+
+  final postsByYear = <int, List<ApiBlogPost>>{};
+  final undatedPosts = <ApiBlogPost>[];
+  for (final post in thread.posts) {
+    final published = DateTime.tryParse(post.published ?? '');
+    if (published == null) {
+      undatedPosts.add(post);
+      continue;
+    }
+    postsByYear
+        .putIfAbsent(published.toLocal().year, () => <ApiBlogPost>[])
+        .add(post);
+  }
+
+  final segments = postsByYear.values
+      .map((posts) => _copyThreadWithPosts(thread, posts))
+      .toList();
+  if (undatedPosts.isNotEmpty) {
+    segments.add(_copyThreadWithPosts(thread, undatedPosts));
+  }
+  return segments;
+}
+
+BlogThread _copyThreadWithPosts(BlogThread thread, List<ApiBlogPost> posts) {
+  final sortedPosts = sortApiBlogPostsByPublished(posts);
+  final datedPosts = sortedPosts
+      .where((post) => DateTime.tryParse(post.published ?? '') != null)
+      .toList();
+  final latestDate = _newestPostDate(datedPosts);
+
+  return BlogThread(
+    id: thread.id,
+    companyName: thread.companyName,
+    companySlug: thread.companySlug,
+    firstPostDate: thread.firstPostDate,
+    lastPostDate: thread.lastPostDate,
+    latestPostDate: latestDate,
+    category: thread.category,
+    role: thread.role,
+    domain: thread.domain,
+    details: thread.details,
+    posts: sortedPosts,
+  );
 }
 
 class BlogPostsPage {
@@ -171,8 +295,51 @@ class BlogThreadsPage {
       BlogThreadsPage(
         count: (json['count'] as num?)?.toInt() ?? 0,
         next: json['next'] as String?,
-        results: (json['results'] as List<dynamic>? ?? [])
-            .map((item) => BlogThread.fromJson(item as Map<String, dynamic>))
-            .toList(),
+        results: sortBlogThreadsByLatestPostDate(
+          (json['results'] as List<dynamic>? ?? [])
+              .map((item) => BlogThread.fromJson(item as Map<String, dynamic>))
+              .expand(splitBlogThreadByPostYear)
+              .toList(),
+        ),
       );
+}
+
+List<BlogThread> sortBlogThreadsByLatestPostDate(List<BlogThread> threads) {
+  final indexedThreads = threads.asMap().entries.toList()
+    ..sort((left, right) {
+      final leftDate = DateTime.tryParse(left.value.latestPostDate);
+      final rightDate = DateTime.tryParse(right.value.latestPostDate);
+      if (leftDate == null && rightDate == null) {
+        return left.key.compareTo(right.key);
+      }
+      if (leftDate == null) return 1;
+      if (rightDate == null) return -1;
+      final byDate = rightDate.compareTo(leftDate);
+      return byDate != 0 ? byDate : left.key.compareTo(right.key);
+    });
+  return indexedThreads.map((entry) => entry.value).toList();
+}
+
+List<BlogThread> filterBlogThreadsByPostQuery(
+  List<BlogThread> threads,
+  String query,
+) {
+  if (query.trim().length < 3) return threads;
+  return threads
+      .where(
+        (thread) =>
+            thread.posts.any((post) => apiBlogPostMatchesQuery(post, query)),
+      )
+      .toList();
+}
+
+List<BlogThread> filterBlogThreadsByMatchedPostIds(
+  List<BlogThread> threads,
+  Map<String, Set<String>> matchedPostIdsByCompany,
+) {
+  return threads.where((thread) {
+    final matchedIds = matchedPostIdsByCompany[thread.companySlug];
+    if (matchedIds == null || matchedIds.isEmpty) return false;
+    return thread.posts.any((post) => matchedIds.contains(post.id));
+  }).toList();
 }
