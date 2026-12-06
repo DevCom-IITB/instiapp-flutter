@@ -28,6 +28,15 @@ class PostBloc {
   ValueStream<String?> get threadError => _threadErrorSubject.stream;
   final _threadErrorSubject = BehaviorSubject<String?>.seeded(null);
 
+  ValueStream<BlogFiltersResponse?> get blogFilterOptions =>
+      _blogFilterOptionsSubject.stream;
+  final _blogFilterOptionsSubject =
+      BehaviorSubject<BlogFiltersResponse?>.seeded(null);
+  ValueStream<bool> get blogFiltersLoading => _blogFiltersLoadingSubject.stream;
+  final _blogFiltersLoadingSubject = BehaviorSubject<bool>.seeded(false);
+  ValueStream<String?> get blogFiltersError => _blogFiltersErrorSubject.stream;
+  final _blogFiltersErrorSubject = BehaviorSubject<String?>.seeded(null);
+
   ValueStream<UnmodifiableListView<Map<String, String>>> get categories =>
       _blogSubject1.stream;
   final _blogSubject1 =
@@ -56,12 +65,104 @@ class PostBloc {
 
   // For categories
   String category = "";
+  Set<String> selectedBlogDomains = <String>{};
+  Set<String> selectedBlogCategories = <String>{};
+  Set<String> selectedBlogCompanies = <String>{};
+  String? blogFromDate;
+  String? blogToDate;
+  bool _hasLoadedBlogFilterOptions = false;
 
   PostBloc(this.bloc, {required this.postType}) {
     // if (postType == PostType.Query) {
     //   _setCategories();
     // }
     _setIndexListener();
+  }
+
+  Future<void> loadBlogFilters({bool force = false}) async {
+    if (_blogFiltersLoadingSubject.value ||
+        (!force && _hasLoadedBlogFilterOptions)) {
+      return;
+    }
+
+    _blogFiltersLoadingSubject.add(true);
+    _blogFiltersErrorSubject.add(null);
+    try {
+      final filters = bloc.currSession?.user == 'demouser'
+          ? const BlogFiltersResponse()
+          : postType == PostType.Placement
+              ? await bloc.client.getPlacementBlogFilters(
+                  bloc.getSessionIdHeader(),
+                )
+              : await bloc.client.getInternshipBlogFilters(
+                  bloc.getSessionIdHeader(),
+                );
+      _blogFilterOptionsSubject.add(filters);
+      _hasLoadedBlogFilterOptions = true;
+    } catch (error) {
+      _blogFiltersErrorSubject.add(error.toString());
+    } finally {
+      _blogFiltersLoadingSubject.add(false);
+    }
+  }
+
+  void setBlogFilters({
+    required Set<String> domains,
+    required Set<String> categories,
+    required Set<String> companies,
+    required String? fromDate,
+    required String? toDate,
+  }) {
+    final filtersChanged = !_sameValues(selectedBlogDomains, domains) ||
+        !_sameValues(selectedBlogCategories, categories) ||
+        !_sameValues(selectedBlogCompanies, companies) ||
+        blogFromDate != fromDate ||
+        blogToDate != toDate;
+    if (!filtersChanged) return;
+
+    selectedBlogDomains = Set<String>.of(domains);
+    selectedBlogCategories = Set<String>.of(categories);
+    selectedBlogCompanies = Set<String>.of(companies);
+    blogFromDate = fromDate;
+    blogToDate = toDate;
+    _postRequestGeneration += 1;
+  }
+
+  bool _sameValues(Set<String> left, Set<String> right) =>
+      left.length == right.length && left.containsAll(right);
+
+  bool get _hasActiveBlogFilters =>
+      selectedBlogDomains.isNotEmpty ||
+      selectedBlogCategories.isNotEmpty ||
+      selectedBlogCompanies.isNotEmpty ||
+      blogFromDate != null ||
+      blogToDate != null;
+
+  Map<String, dynamic> _blogFilterQueryParameters({
+    int? page,
+    String? searchQuery,
+    String? companySlug,
+  }) {
+    final queryParameters = blogFilterQueryParameters(
+      page: page,
+      query: searchQuery,
+      domains: selectedBlogDomains,
+      categories: postType == PostType.Training
+          ? selectedBlogCategories
+          : const <String>[],
+      companies: selectedBlogCompanies,
+      fromDate: blogFromDate,
+      toDate: blogToDate,
+    );
+    if (companySlug != null) {
+      final companies = <String>{
+        if (queryParameters['company'] is List<String>)
+          ...(queryParameters['company'] as List<String>),
+        companySlug,
+      };
+      queryParameters['company'] = companies.toList();
+    }
+    return queryParameters;
   }
 
   get context => null;
@@ -129,20 +230,20 @@ class PostBloc {
         final searchQuery = requestQuery.trim();
         final pageResponse = await bloc.client.getPlacementBlogPosts(
           bloc.getSessionIdHeader(),
-          {
-            'page': page + 1,
-            if (searchQuery.length >= 3) 'query': searchQuery,
-          },
+          _blogFilterQueryParameters(
+            page: page + 1,
+            searchQuery: searchQuery.length >= 3 ? searchQuery : null,
+          ),
         );
         posts = pageResponse.results;
       } else if (postType == PostType.Training) {
         final searchQuery = requestQuery.trim();
         final pageResponse = await bloc.client.getInternshipBlogPosts(
           bloc.getSessionIdHeader(),
-          {
-            'page': page + 1,
-            if (searchQuery.length >= 3) 'query': searchQuery,
-          },
+          _blogFilterQueryParameters(
+            page: page + 1,
+            searchQuery: searchQuery.length >= 3 ? searchQuery : null,
+          ),
         );
         posts = pageResponse.results;
       } else if (postType == PostType.Query)
@@ -395,10 +496,10 @@ class PostBloc {
     int pageNumber,
     String searchQuery,
   ) {
-    final queryParameters = {
-      'page': pageNumber,
-      'query': searchQuery,
-    };
+    final queryParameters = _blogFilterQueryParameters(
+      page: pageNumber,
+      searchQuery: searchQuery,
+    );
     return postType == PostType.Placement
         ? bloc.client.getPlacementBlogPosts(
             bloc.getSessionIdHeader(),
@@ -415,11 +516,11 @@ class PostBloc {
     String? companySlug,
     String? searchQuery,
   }) {
-    final queryParameters = {
-      'page': pageNumber,
-      if (companySlug != null) 'company': companySlug,
-      if (searchQuery != null) 'query': searchQuery,
-    };
+    final queryParameters = _blogFilterQueryParameters(
+      page: pageNumber,
+      companySlug: companySlug,
+      searchQuery: searchQuery,
+    );
     return postType == PostType.Placement
         ? bloc.client.getPlacementBlogThreads(
             bloc.getSessionIdHeader(),
@@ -545,11 +646,11 @@ class PostBloc {
   void _handleIndexes(List<int> indexes) {
     final requestGeneration = _postRequestGeneration;
     final requestQuery = query;
-    var pages =
-        (query.isEmpty && category.isEmpty) ? _fetchPages : _searchFetchPages;
-    var pagesBeingFetched = (query.isEmpty && category.isEmpty)
-        ? _pagesBeingFetched
-        : _searchPagesBeingFetched;
+    final useSearchPages =
+        query.isNotEmpty || category.isNotEmpty || _hasActiveBlogFilters;
+    var pages = useSearchPages ? _searchFetchPages : _fetchPages;
+    var pagesBeingFetched =
+        useSearchPages ? _searchPagesBeingFetched : _pagesBeingFetched;
     indexes.forEach((int index) {
       final int pageIndex = ((index + 1) ~/ _noOfPostsPerPage);
 
@@ -584,11 +685,11 @@ class PostBloc {
     int requestGeneration,
   ) {
     if (requestGeneration != _postRequestGeneration) return;
-    var pages =
-        (query.isEmpty && category.isEmpty) ? _fetchPages : _searchFetchPages;
-    var pagesBeingFetched = (query.isEmpty && category.isEmpty)
-        ? _pagesBeingFetched
-        : _searchPagesBeingFetched;
+    final useSearchPages =
+        query.isNotEmpty || category.isNotEmpty || _hasActiveBlogFilters;
+    var pages = useSearchPages ? _searchFetchPages : _fetchPages;
+    var pagesBeingFetched =
+        useSearchPages ? _searchPagesBeingFetched : _pagesBeingFetched;
 
     // Remember the page
     pages[pageIndex] = page;
@@ -646,7 +747,10 @@ class PostBloc {
     if (force) {
       _fetchPages.clear();
       _pagesBeingFetched.clear();
-    } else if (_fetchPages.isNotEmpty && (query.isEmpty && category.isEmpty)) {
+    } else if (_fetchPages.isNotEmpty &&
+        query.isEmpty &&
+        category.isEmpty &&
+        !_hasActiveBlogFilters) {
       List<int> pageIndexes = _fetchPages.keys.toList();
 
       final int minPageIndex = pageIndexes.reduce(min);

@@ -21,6 +21,30 @@ void main() {
       expect(filters.companies.single.companySlug, 'example-corp');
     });
 
+    test('builds repeatable blog filter query parameters', () {
+      expect(
+        blogFilterQueryParameters(
+          page: 2,
+          query: 'engineer',
+          domains: ['AI', 'Systems'],
+          categories: ['I1', 'I2'],
+          companies: ['example-corp'],
+          fromDate: '2026-01-01',
+          toDate: '2026-12-31',
+        ),
+        {
+          'page': 2,
+          'query': 'engineer',
+          'domain': ['AI', 'Systems'],
+          'category': ['I1', 'I2'],
+          'company': ['example-corp'],
+          'from_date': '2026-01-01',
+          'to_date': '2026-12-31',
+        },
+      );
+      expect(blogFilterQueryParameters(page: 1), {'page': 1});
+    });
+
     test('parses paginated posts and extracted data', () {
       final page = BlogPostsPage.fromJson({
         'count': 21,

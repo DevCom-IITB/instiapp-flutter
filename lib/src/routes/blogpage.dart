@@ -205,8 +205,10 @@ class BlogPage extends StatefulWidget {
 class _BlogPageState extends State<BlogPage> {
   String view = 'normal';
   TextEditingController? _searchFieldController;
-  Set<String> _selectedRoles = <String>{};
-  Set<String> _selectedDepartments = <String>{};
+  Set<String> _selectedBlogDomains = <String>{};
+  Set<String> _selectedBlogCategories = <String>{};
+  Set<String> _selectedBlogCompanies = <String>{};
+  DateTimeRange? _selectedBlogDateRange;
 
   late PostType postType;
   String? selectedDepartment;
@@ -230,6 +232,7 @@ class _BlogPageState extends State<BlogPage> {
       var blogBloc = bloc.getPostsBloc(postType);
 
       blogBloc?.query = "";
+      blogBloc?.loadBlogFilters();
       blogBloc?.refresh();
 
       firstBuild = false;
@@ -343,281 +346,469 @@ class _BlogPageState extends State<BlogPage> {
   bool firstBuild = true;
   String? loadingReaction;
 
-  static const List<String> _blogRoleOptions = <String>[
-    'Software',
-    'Developer',
-    'Research',
-    'Design',
-    'Developer',
-    'Research',
-    'Design',
-    'Developer',
-    'Research',
-    'Design',
-  ];
-
-  static const List<String> _blogDepartmentOptions = <String>[
-    'CS',
-    'Mech',
-    'Civil',
-    'IDC',
-    'Aerospcae',
-    'Management',
-    'Electrical',
-  ];
-
   int _activeBlogFilterCount() {
-    return _selectedRoles.length + _selectedDepartments.length;
+    return _selectedBlogDomains.length +
+        _selectedBlogCategories.length +
+        _selectedBlogCompanies.length +
+        (_selectedBlogDateRange == null ? 0 : 1);
   }
 
   void _openBlogFiltersSheet() {
-    final tempRoles = <String>{..._selectedRoles};
-    final tempDepartments = <String>{..._selectedDepartments};
-    String activeTab = 'roles';
+    final blogBloc = BlocProvider.of(context)?.bloc.getPostsBloc(postType);
+    if (blogBloc == null) return;
+    blogBloc.loadBlogFilters();
+
+    final tempDomains = <String>{..._selectedBlogDomains};
+    final tempCategories = <String>{..._selectedBlogCategories};
+    final tempCompanies = <String>{..._selectedBlogCompanies};
+    var tempDateRange = _selectedBlogDateRange;
+    var activeTab = 'Domains';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return FractionallySizedBox(
-              heightFactor: 0.663,
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF6F6F6),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: Responsive.width(16, context),
-                        vertical: Responsive.height(24, context),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Filter By',
-                            style: TextStyle(
-                              fontSize: Responsive.text(20, context),
-                              fontWeight: FontWeight.w700,
-                              fontFamily: 'DM Sans',
-                              color: const Color(0xFF282828),
+        return StreamBuilder<bool>(
+          stream: blogBloc.blogFiltersLoading,
+          builder: (context, loadingSnapshot) {
+            return StreamBuilder<String?>(
+              stream: blogBloc.blogFiltersError,
+              builder: (context, errorSnapshot) {
+                return StreamBuilder<BlogFiltersResponse?>(
+                  stream: blogBloc.blogFilterOptions,
+                  builder: (context, optionsSnapshot) {
+                    final filters = optionsSnapshot.data;
+                    final tabs = <String>[
+                      'Domains',
+                      'Companies',
+                      if (filters?.categories.isNotEmpty ?? false) 'Categories',
+                      'Dates',
+                    ];
+                    return StatefulBuilder(
+                      builder: (context, setSheetState) {
+                        final selectedOptions = switch (activeTab) {
+                          'Domains' => tempDomains,
+                          'Companies' => tempCompanies,
+                          'Categories' => tempCategories,
+                          _ => <String>{},
+                        };
+                        final options = switch (activeTab) {
+                          'Domains' => (filters?.domains ?? <String>[])
+                              .map((value) => MapEntry(value, value))
+                              .toList(),
+                          'Companies' =>
+                            (filters?.companies ?? <BlogCompanyOption>[])
+                                .map((company) => MapEntry(
+                                    company.companySlug, company.companyName))
+                                .toList(),
+                          'Categories' => (filters?.categories ?? <String>[])
+                              .map((value) => MapEntry(value, value))
+                              .toList(),
+                          _ => <MapEntry<String, String>>[],
+                        };
+
+                        return FractionallySizedBox(
+                          heightFactor: 0.72,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF6F6F6),
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(16),
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${_activeBlogFilterCount()} active',
-                            style: TextStyle(
-                              fontSize: Responsive.text(14, context),
-                              fontWeight: FontWeight.w500,
-                              fontFamily: 'DM Sans',
-                              color: const Color(0xFF7E8287),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: Responsive.width(125, context),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildBlogSidebarTab(
-                                  label: 'Roles',
-                                  isActive: activeTab == 'roles',
-                                  onTap: () =>
-                                      setSheetState(() => activeTab = 'roles'),
-                                  context: context,
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: Responsive.width(16, context),
+                                    vertical: Responsive.height(24, context),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Filter By',
+                                        style: TextStyle(
+                                          fontSize:
+                                              Responsive.text(20, context),
+                                          fontWeight: FontWeight.w700,
+                                          fontFamily: 'DM Sans',
+                                          color: const Color(0xFF282828),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${tempDomains.length + tempCategories.length + tempCompanies.length + (tempDateRange == null ? 0 : 1)} active',
+                                        style: TextStyle(
+                                          fontSize:
+                                              Responsive.text(14, context),
+                                          fontWeight: FontWeight.w500,
+                                          fontFamily: 'DM Sans',
+                                          color: const Color(0xFF7E8287),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                _buildBlogSidebarTab(
-                                  label: 'Department',
-                                  isActive: activeTab == 'department',
-                                  onTap: () => setSheetState(
-                                      () => activeTab = 'department'),
-                                  context: context,
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        width: Responsive.width(125, context),
+                                        child: Column(
+                                          children: [
+                                            for (final tab in tabs)
+                                              _buildBlogSidebarTab(
+                                                label: tab,
+                                                isActive: activeTab == tab,
+                                                onTap: () => setSheetState(
+                                                    () => activeTab = tab),
+                                                context: context,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Container(
+                                          decoration: const BoxDecoration(
+                                            borderRadius: BorderRadius.only(
+                                              bottomLeft: Radius.circular(16),
+                                            ),
+                                            color: Color(0xFFEFEFEF),
+                                          ),
+                                          child: loadingSnapshot.data == true
+                                              ? const Center(
+                                                  child:
+                                                      CircularProgressIndicator())
+                                              : errorSnapshot.data != null
+                                                  ? Center(
+                                                      child: Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .all(16),
+                                                        child: Column(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Text(
+                                                              'Could not load filter options: ${errorSnapshot.data}',
+                                                              textAlign:
+                                                                  TextAlign
+                                                                      .center,
+                                                            ),
+                                                            TextButton(
+                                                              onPressed: () => blogBloc
+                                                                  .loadBlogFilters(
+                                                                      force:
+                                                                          true),
+                                                              child: const Text(
+                                                                  'Retry'),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : filters == null
+                                                      ? const Center(
+                                                          child:
+                                                              CircularProgressIndicator())
+                                                      : activeTab == 'Dates'
+                                                          ? _buildDateFilterContent(
+                                                              tempDateRange,
+                                                              sheetContext,
+                                                              (range) =>
+                                                                  setSheetState(
+                                                                () =>
+                                                                    tempDateRange =
+                                                                        range,
+                                                              ),
+                                                            )
+                                                          : options.isEmpty
+                                                              ? const Center(
+                                                                  child: Text(
+                                                                      'No options available'))
+                                                              : ListView
+                                                                  .builder(
+                                                                  padding:
+                                                                      EdgeInsets
+                                                                          .only(
+                                                                    top: Responsive
+                                                                        .height(
+                                                                            16,
+                                                                            context),
+                                                                    left: Responsive
+                                                                        .width(
+                                                                            20,
+                                                                            context),
+                                                                    right: Responsive
+                                                                        .width(
+                                                                            12,
+                                                                            context),
+                                                                    bottom: Responsive
+                                                                        .height(
+                                                                            16,
+                                                                            context),
+                                                                  ),
+                                                                  itemCount:
+                                                                      options
+                                                                          .length,
+                                                                  itemBuilder:
+                                                                      (context,
+                                                                          index) {
+                                                                    final option =
+                                                                        options[
+                                                                            index];
+                                                                    return _buildBlogFilterOption(
+                                                                      option
+                                                                          .value,
+                                                                      selectedOptions
+                                                                          .contains(
+                                                                              option.key),
+                                                                      () =>
+                                                                          setSheetState(
+                                                                        () {
+                                                                          if (!selectedOptions
+                                                                              .add(option.key)) {
+                                                                            selectedOptions.remove(option.key);
+                                                                          }
+                                                                        },
+                                                                      ),
+                                                                    );
+                                                                  },
+                                                                ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                Container(
+                                  color: const Color(0xFFF6F6F6),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: Responsive.width(16, context),
+                                    vertical: Responsive.height(16, context),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextButton(
+                                          onPressed: () => setSheetState(() {
+                                            tempDomains.clear();
+                                            tempCategories.clear();
+                                            tempCompanies.clear();
+                                            tempDateRange = null;
+                                          }),
+                                          child: Text(
+                                            'Clear All',
+                                            style: TextStyle(
+                                              color: const Color(0xFF0F1620),
+                                              fontSize:
+                                                  Responsive.text(18, context),
+                                              fontFamily: 'DM Sans',
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                          width: Responsive.width(12, context)),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            final fromDate =
+                                                _formatBlogFilterDate(
+                                                    tempDateRange?.start);
+                                            final toDate =
+                                                _formatBlogFilterDate(
+                                                    tempDateRange?.end);
+                                            blogBloc.setBlogFilters(
+                                              domains: tempDomains,
+                                              categories: tempCategories,
+                                              companies: tempCompanies,
+                                              fromDate: fromDate,
+                                              toDate: toDate,
+                                            );
+                                            setState(() {
+                                              _selectedBlogDomains =
+                                                  Set<String>.of(tempDomains);
+                                              _selectedBlogCategories =
+                                                  Set<String>.of(
+                                                      tempCategories);
+                                              _selectedBlogCompanies =
+                                                  Set<String>.of(tempCompanies);
+                                              _selectedBlogDateRange =
+                                                  tempDateRange;
+                                            });
+                                            if (view == 'normal') {
+                                              blogBloc.refresh(
+                                                force: true,
+                                                refreshThreadList: false,
+                                              );
+                                            } else {
+                                              final query =
+                                                  currquery?.trim() ?? '';
+                                              blogBloc.refreshThreads(
+                                                force: true,
+                                                searchQuery: query.length >= 3
+                                                    ? query
+                                                    : '',
+                                              );
+                                            }
+                                            Navigator.of(sheetContext).pop();
+                                          },
+                                          child: Container(
+                                            height:
+                                                Responsive.height(60, context),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF0F1620),
+                                              borderRadius:
+                                                  BorderRadius.circular(50),
+                                              image: const DecorationImage(
+                                                image: AssetImage(
+                                                    'assets/blogs/reachapply.png'),
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              'Apply',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: Responsive.text(
+                                                    18, context),
+                                                fontFamily: 'DM Sans',
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(
+                                    height: MediaQuery.of(sheetContext)
+                                        .viewInsets
+                                        .bottom),
                               ],
                             ),
                           ),
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.only(
-                                  bottomLeft: Radius.circular(16),
-                                ),
-                                color: const Color(0xFFEFEFEF),
-                              ),
-                              child: ListView.builder(
-                                padding: EdgeInsets.only(
-                                  top: Responsive.height(16, context),
-                                  left: Responsive.width(20, context),
-                                  right: Responsive.width(12, context),
-                                  bottom: Responsive.height(16, context),
-                                ),
-                                itemCount: activeTab == 'roles'
-                                    ? _blogRoleOptions.length
-                                    : _blogDepartmentOptions.length,
-                                itemBuilder: (context, index) {
-                                  final option = activeTab == 'roles'
-                                      ? _blogRoleOptions[index]
-                                      : _blogDepartmentOptions[index];
-                                  final selectedSet = activeTab == 'roles'
-                                      ? tempRoles
-                                      : tempDepartments;
-                                  final isSelected =
-                                      selectedSet.contains(option);
-                                  return GestureDetector(
-                                    onTap: () => setSheetState(() {
-                                      if (!selectedSet.add(option)) {
-                                        selectedSet.remove(option);
-                                      }
-                                    }),
-                                    child: Padding(
-                                      padding: EdgeInsets.only(
-                                        bottom: Responsive.height(12, context),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width:
-                                                Responsive.width(18, context),
-                                            height:
-                                                Responsive.height(18, context),
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                              border: Border.all(
-                                                color: isSelected
-                                                    ? const Color(0xFF306FDC)
-                                                    : const Color(0xFFD2D5DA),
-                                                width: 1.5,
-                                              ),
-                                              color: isSelected
-                                                  ? const Color(0xFF306FDC)
-                                                  : Colors.transparent,
-                                            ),
-                                            child: isSelected
-                                                ? const Icon(
-                                                    Icons.check,
-                                                    size: 16,
-                                                    color: Colors.white,
-                                                  )
-                                                : null,
-                                          ),
-                                          SizedBox(
-                                              width: Responsive.width(
-                                                  12, context)),
-                                          Expanded(
-                                            child: Text(
-                                              option,
-                                              style: TextStyle(
-                                                color: const Color(0xFF0F1620),
-                                                fontSize: Responsive.text(
-                                                    14, context),
-                                                fontFamily: 'DM Sans',
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      color: const Color(0xFFF6F6F6),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: Responsive.width(16, context),
-                        vertical: Responsive.height(16, context),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                setSheetState(() {
-                                  tempRoles.clear();
-                                  tempDepartments.clear();
-                                });
-                              },
-                              child: SizedBox(
-                                height: Responsive.height(60, context),
-                                child: Center(
-                                  child: Text(
-                                    'Clear All',
-                                    style: TextStyle(
-                                      color: const Color(0xFF0F1620),
-                                      fontSize: Responsive.text(18, context),
-                                      fontFamily: 'DM Sans',
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: Responsive.width(12, context)),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _selectedRoles = <String>{...tempRoles};
-                                  _selectedDepartments = <String>{
-                                    ...tempDepartments
-                                  };
-                                });
-                                Navigator.of(sheetContext).pop();
-                              },
-                              child: Container(
-                                height: Responsive.height(60, context),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F1620),
-                                  borderRadius: BorderRadius.circular(50),
-                                  image: const DecorationImage(
-                                    image: AssetImage(
-                                        'assets/blogs/reachapply.png'),
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  'Apply',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: Responsive.text(18, context),
-                                    fontFamily: 'DM Sans',
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                        height: MediaQuery.of(sheetContext).viewInsets.bottom),
-                  ],
-                ),
-              ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             );
           },
         );
       },
     );
+  }
+
+  Widget _buildBlogFilterOption(
+    String label,
+    bool isSelected,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: Responsive.height(12, context)),
+        child: Row(
+          children: [
+            Container(
+              width: Responsive.width(18, context),
+              height: Responsive.height(18, context),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color: isSelected
+                      ? const Color(0xFF306FDC)
+                      : const Color(0xFFD2D5DA),
+                  width: 1.5,
+                ),
+                color:
+                    isSelected ? const Color(0xFF306FDC) : Colors.transparent,
+              ),
+              child: isSelected
+                  ? const Icon(Icons.check, size: 16, color: Colors.white)
+                  : null,
+            ),
+            SizedBox(width: Responsive.width(12, context)),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: const Color(0xFF0F1620),
+                  fontSize: Responsive.text(14, context),
+                  fontFamily: 'DM Sans',
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateFilterContent(
+    DateTimeRange? dateRange,
+    BuildContext sheetContext,
+    ValueChanged<DateTimeRange?> onChanged,
+  ) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              dateRange == null
+                  ? 'Filter by first post date'
+                  : '${_formatBlogFilterDate(dateRange.start)} – '
+                      '${_formatBlogFilterDate(dateRange.end)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF0F1620),
+                fontFamily: 'DM Sans',
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final selectedRange = await showDateRangePicker(
+                  context: sheetContext,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                  initialDateRange: dateRange,
+                );
+                if (selectedRange != null) onChanged(selectedRange);
+              },
+              icon: const Icon(Icons.date_range),
+              label: Text(dateRange == null ? 'Choose dates' : 'Change dates'),
+            ),
+            if (dateRange != null)
+              TextButton(
+                onPressed: () => onChanged(null),
+                child: const Text('Remove date filter'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? _formatBlogFilterDate(DateTime? date) {
+    if (date == null) return null;
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
   }
 
   Widget _buildBlogSidebarTab({

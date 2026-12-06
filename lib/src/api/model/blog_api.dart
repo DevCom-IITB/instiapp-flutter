@@ -38,6 +38,26 @@ class BlogFiltersResponse {
       );
 }
 
+Map<String, dynamic> blogFilterQueryParameters({
+  int? page,
+  String? query,
+  Iterable<String> domains = const [],
+  Iterable<String> categories = const [],
+  Iterable<String> companies = const [],
+  String? fromDate,
+  String? toDate,
+}) {
+  return {
+    if (page != null) 'page': page,
+    if (domains.isNotEmpty) 'domain': domains.toList(),
+    if (categories.isNotEmpty) 'category': categories.toList(),
+    if (companies.isNotEmpty) 'company': companies.toList(),
+    if (fromDate != null) 'from_date': fromDate,
+    if (toDate != null) 'to_date': toDate,
+    if (query != null && query.isNotEmpty) 'query': query,
+  };
+}
+
 class ApiBlogPost extends Post {
   final String companySlug;
   final String postType;
