@@ -1,6 +1,5 @@
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
-import 'package:InstiApp/src/drawer.dart';
 import 'package:flutter/material.dart';
 
 class AlumniLoginPage extends StatefulWidget {
@@ -18,7 +17,6 @@ class _AlumniLoginPageState extends State<AlumniLoginPage> {
   Widget build(BuildContext context) {
     _bloc = BlocProvider.of(context)!.bloc;
     return Scaffold(
-      // drawer: NavDrawer(),
       backgroundColor: Colors.grey[200],
       appBar: AppBar(
         backgroundColor: Colors.blue[900],

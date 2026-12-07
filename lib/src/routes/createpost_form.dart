@@ -1,22 +1,14 @@
 import 'dart:io';
 
-import 'package:InstiApp/src/api/model/body.dart';
 import 'package:InstiApp/src/api/model/community.dart';
 import 'package:InstiApp/src/api/model/communityPost.dart';
-import 'package:InstiApp/src/api/model/user.dart';
 import 'package:InstiApp/src/api/response/image_upload_response.dart';
 import 'package:flutter/material.dart';
-import 'package:InstiApp/src/utils/common_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import '../bloc_provider.dart';
-import '../drawer.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_linkify/flutter_linkify.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:path/path.dart' as path;
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path_provider/path_provider.dart';
 

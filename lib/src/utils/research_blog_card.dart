@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class ResearchCard extends StatelessWidget {
   final String title;

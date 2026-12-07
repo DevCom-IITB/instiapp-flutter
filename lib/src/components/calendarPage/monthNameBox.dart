@@ -1,7 +1,7 @@
 // the component showing the name of the month in month selection menu
 
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class MonthNameBox extends StatelessWidget {
   final String monthName;

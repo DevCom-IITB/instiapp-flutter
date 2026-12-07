@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/main.dart' as main_app;
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class NavBarItem {
   final String label;
@@ -11,19 +12,6 @@ class NavBarItem {
     required this.label,
     required this.iconPath,
   });
-}
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-  final double bottomPadding;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914, this.bottomPadding = 0});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => (MediaQuery.of(context).size.height - bottomPadding) * (px / baseHeight);
-  double sp(double px) => w(px);
 }
 
 class InstiBottomNavBar extends StatelessWidget {

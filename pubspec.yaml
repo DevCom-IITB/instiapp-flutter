@@ -16,15 +16,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  camera: ^0.11.0+2
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   # cupertino_icons: ^1.0.1
   url_launcher: ^6.0.17
-  barcode: ^2.0.4
   barcode_widget: ^2.0.4
   share_plus: ^7.2.2
-  qr_code_scanner: ^1.0.1
   flutter_svg: ^2.1.0
   http: ^1.2.1
   rxdart: ^0.27.7
@@ -38,9 +35,6 @@ dependencies:
   flutter_calendar_carousel: ^2.4.3
   # google_maps_flutter: ^2.1.1
   # flutter_google_places: ^0.3.0
-  location: ^6.0.2
-  flutter_material_color_picker: ^1.1.0+2
-  flutter_typeahead: ^5.2.0
   image_picker: ^1.1.2
   flutter_dash: ^1.0.0
   html: ^0.15.4
@@ -53,34 +47,23 @@ dependencies:
   app_links:
     path: local_plugins/app_links
   analyzer: ^6.4.1
-  flutter_dynamic_icon: ^2.0.0
-  device_calendar: ^4.3.2
-  dropdown_search: ^5.0.6
-  multi_select_flutter: ^4.1.3
   retrofit: ^4.1.0
-  logger: any
   dio: ^5.4.3+1
   json_annotation: ^4.4.0
   jaguar: ^3.0.12
-  jaguar_flutter_asset: ^3.0.0
   flutter_webview_pro: ^3.0.1+4
-  home_widget: ^0.6.0
   flutter_dotenv: ^5.1.0
 
-  permission_handler: ^11.3.1
   qr_flutter: ^4.0.0
   intl: ^0.18.1
 
   awesome_notifications: ^0.8.2
   flutter_linkify: ^6.0.0
-  upgrader: ^10.3.0
   encrypt: ^5.0.1
 
   collection: any
-  timezone: any
   # firebase_core: 2.24.2
   # firebase_core_platform_interface: ^4.2.2
-  file_picker: ^8.0.0+1
 
   shimmer: ^2.0.0
 
@@ -103,12 +86,9 @@ flutter:
     - .env.dev
     - assets/
     - assets/login/
-    - assets/map/
     - assets/communities/
     - assets/categories/
     - assets/communities/emojis/
-    - assets/map/assets/
-    - assets/map/assets/map/
     - assets/buynsell/
     - assets/explore/
     - assets/blogs/
@@ -118,7 +98,6 @@ flutter:
     - assets/feed/
     - assets/quicklinks/icons/
     - assets/explore_new/
-    - assets/quicklinks/
     - assets/explore_new/images/
     - assets/blogslogin/
     - assets/reach_images/
@@ -134,9 +113,6 @@ flutter:
         - asset: fonts/IBMPlexSans/IBMPlexSans-BoldItalic.ttf
           style: italic
           weight: 700
-    - family: LostAndFoundIcon
-      fonts:
-        - asset: fonts/LostAndFoundIcon.ttf
     - family: DM Sans
       fonts:
         - asset: fonts/DM_Sans/DMSans-VariableFont_opsz,wght.ttf

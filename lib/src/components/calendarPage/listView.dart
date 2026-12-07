@@ -4,7 +4,7 @@ import '../../api/response/calendar_feed_response.dart';
 import '../../api/model/calendar_item.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:date_format/date_format.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class ListViewWidget extends StatelessWidget {
   final ScrollController? controller;

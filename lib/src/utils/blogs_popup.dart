@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 import 'package:InstiApp/src/routes/blogpage.dart';

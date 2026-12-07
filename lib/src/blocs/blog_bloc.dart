@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:InstiApp/src/api/model/post.dart';
 import 'package:InstiApp/src/api/model/blog_api.dart';
-import 'package:InstiApp/src/api/request/chatbotlog_request.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/utils/demo_data.dart';
 import 'package:flutter/foundation.dart';
@@ -629,20 +628,6 @@ class PostBloc {
     }
   }
 
-  void setCategories() async {
-    List<String?> listCategories;
-    listCategories =
-        await bloc.client.getQueryCategories(bloc.getSessionIdHeader());
-
-    List<Map<String, String>> categories = [];
-    listCategories.forEach((val) {
-      if (val != null) {
-        categories.add({'value': val, 'name': val});
-      }
-    });
-    _blogSubject1.add(UnmodifiableListView<Map<String, String>>(categories));
-  }
-
   void _handleIndexes(List<int> indexes) {
     final requestGeneration = _postRequestGeneration;
     final requestQuery = query;
@@ -807,46 +792,6 @@ class PostBloc {
       // The paginated blog API answers past the last page with an error.
       debugPrint('Could not load blog post $postId: $error');
     }
-  }
-
-  Future updateUserReaction(NewsArticle article, int reaction) async {
-    String sel = "$reaction";
-    int sendReaction = article.userReaction == reaction ? -1 : reaction;
-    await bloc.client.updateUserNewsReaction(
-        bloc.getSessionIdHeader(), article.id!, sendReaction);
-    if (article.userReaction == -1) {
-      article.userReaction = sendReaction;
-      var x = article.reactionCount![sel];
-      if (x != null) {
-        x += 1;
-        article.reactionCount![sel] = x;
-      }
-    } else if (article.userReaction != reaction) {
-      var x = article.reactionCount!["${article.userReaction}"];
-      var y = article.reactionCount![sel];
-      if (x != null && y != null) {
-        x -= 1;
-        y += 1;
-        article.reactionCount!["${article.userReaction}"] = x;
-        article.userReaction = sendReaction;
-        article.reactionCount![sel] = y;
-      }
-    } else {
-      article.userReaction = -1;
-      var x = article.reactionCount![sel];
-      if (x != null) {
-        x -= 1;
-        article.reactionCount![sel] = x;
-      }
-    }
-    return Future.delayed(Duration(milliseconds: 0));
-  }
-
-  Future updateUserReactionChatBot(ChatBot article, int reaction) async {
-    // int sendReaction = article.userReaction == reaction ? -1 : reaction;
-    await bloc.client.updateUserChatBotReaction(bloc.getSessionIdHeader(),
-        ChatBotLogRequest(article.body!, article.content!, reaction));
-    return Future.delayed(Duration(milliseconds: 0));
   }
 
   void setState(Null Function() param0) {}

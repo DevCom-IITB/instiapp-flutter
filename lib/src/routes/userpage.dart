@@ -13,7 +13,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/routes/aboutpage.dart';
 import 'package:InstiApp/src/routes/bodypage.dart';
-import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/utils/profile_screen_protection.dart';
 
 class UserPage extends StatefulWidget {

@@ -1,6 +1,5 @@
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
-import 'package:InstiApp/src/drawer.dart';
 import 'package:flutter/material.dart';
 
 class AlumniOTPPage extends StatefulWidget {
@@ -24,7 +23,6 @@ class _AlumniOTPPageState extends State<AlumniOTPPage> {
     // print(_bloc!.alumniID);
 
     return Scaffold(
-      // drawer: NavDrawer(),
       backgroundColor: Colors.grey[200],
       appBar: AppBar(
         backgroundColor: Colors.blue[900],

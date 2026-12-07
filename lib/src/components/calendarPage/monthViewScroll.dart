@@ -1,6 +1,6 @@
 import 'package:InstiApp/src/components/calendarPage/monthViewWidget.dart';
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class MonthCalendarScroll extends StatefulWidget {
   final ValueChanged<DateTime>? onDateSelected;

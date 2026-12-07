@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:InstiApp/constants.dart';
-import 'package:InstiApp/src/routes/community.dart';
 import 'package:InstiApp/src/routes/newCalendarPage.dart';
-import 'package:InstiApp/src/routes/communitypostpage.dart';
 import 'package:InstiApp/src/routes/explorepage.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
@@ -21,8 +19,6 @@ import 'feedpage.dart';
 import 'package:InstiApp/src/routes/userpage.dart';
 import 'package:InstiApp/src/api/model/user.dart';
 import 'package:InstiApp/src/api/response/popup_notification_response.dart';
-import 'package:InstiApp/src/blocs/ia_bloc.dart';
-import 'package:intl/intl.dart';
 import '../widgets/custom_dialog.dart';
 import '../widgets/bottom_navbar.dart';
 import '../widgets/popup_notification.dart';
@@ -30,23 +26,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:InstiApp/main.dart' as main_app;
 import 'package:InstiApp/src/utils/blogs_popup.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 bool blogsPopupShown = true;
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-  final double bottomPadding;
-
-  Responsive(this.context,
-      {this.baseWidth = 411, this.baseHeight = 914, this.bottomPadding = 0});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) =>
-      (MediaQuery.of(context).size.height - bottomPadding) * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
 
 class Homepage extends StatefulWidget {
   const Homepage({super.key});
@@ -113,15 +95,12 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
 
   // Animation controllers for navbar
   late AnimationController _navIndicatorController;
-  late Animation<double> _navIndicatorAnimation;
   late AnimationController _navScaleController;
-  late Animation<double> _navScaleAnimation;
   late AnimationController _qrStripeController;
   late Animation<double> _qrStripeAnimation;
   //added for fadein
   late AnimationController _fadeInController;
   late Animation<double> _fadeInAnimation;
-  bool _shouldFadeIn = false;
 
   // Track previous index for animation direction
   bool _isRefreshingHostels = false;
@@ -242,23 +221,6 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
       vsync: this,
     )..repeat();
 
-    // Create animations
-    _navIndicatorAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _navIndicatorController,
-      curve: Curves.easeInOut,
-    ));
-
-    _navScaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.1,
-    ).animate(CurvedAnimation(
-      parent: _navScaleController,
-      curve: Curves.easeOut,
-    ));
-
     // QR stripe animation: from left (-1.0) to middle (0.0)
     _qrStripeAnimation = Tween<double>(
       begin: -1.0,
@@ -320,7 +282,6 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
       final args =
           ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       if (args != null && args['fadeIn'] == true) {
-        _shouldFadeIn = true;
         _fadeInController.forward();
       } else {
         _fadeInController.value = 1.0; // Skip animation, show immediately

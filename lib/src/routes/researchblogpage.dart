@@ -3,7 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:InstiApp/src/utils/research_blog_card.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/api/model/research_project.dart';
 import 'package:InstiApp/src/api/research_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -88,22 +88,6 @@ class _ResearchBlogPageState extends State<ResearchBlogPage> {
   String _formatCpiLabel(double value) {
     if (value == 0) return 'Any';
     return '< ${value % 1 == 0 ? value.toStringAsFixed(0) : value.toStringAsFixed(1)}';
-  }
-
-  int _activeFilterCount() {
-    var count = 0;
-    count += _selectedDomains.length;
-    if (_selectedMaxCpi > 0) count++;
-    return count;
-  }
-
-  bool _hasActiveFilters() => _activeFilterCount() > 0;
-
-  void _clearFilters() {
-    setState(() {
-      _selectedDomains.clear();
-      _selectedMaxCpi = 0;
-    });
   }
 
 void _openFiltersSheet(List<ResearchProject> projects) {

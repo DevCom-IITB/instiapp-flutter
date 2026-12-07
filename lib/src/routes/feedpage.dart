@@ -1,11 +1,8 @@
 import 'dart:collection';
-import 'dart:math';
-import 'package:InstiApp/src/api/model/body.dart';
 import 'package:InstiApp/src/api/model/event.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:InstiApp/src/utils/share_url_maker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,12 +10,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_dash/flutter_dash.dart';
-import 'package:InstiApp/src/routes/explore_club.dart';
 // import 'package:InstiApp/src/routes/bodypage.dart';
 // import 'package:share/share.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:InstiApp/src/routes/eventpage.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class FeedPage extends StatefulWidget {
   @override

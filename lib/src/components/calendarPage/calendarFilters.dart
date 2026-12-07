@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/api/response/calendar_preference_response.dart';
 import 'package:InstiApp/src/api/model/calendar_body_preference.dart';
@@ -43,7 +43,6 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   List<CalendarBody> _sharedCalendars = [];
   bool _bodiesExpanded = false;
   bool _sharedExpanded = false;
-  String _selectedTab = 'Preferences';
 
   @override
   void initState() {
@@ -597,95 +596,3 @@ class _SidebarTab extends StatelessWidget {
   }
 }
 
-class _ExpandableCategory extends StatelessWidget {
-  final String label;
-  final bool isChecked;
-  final bool isExpanded;
-  final ValueChanged<bool?> onCheckChanged;
-  final VoidCallback onToggleExpand;
-
-  const _ExpandableCategory({
-    required this.label,
-    required this.isChecked,
-    required this.isExpanded,
-    required this.onCheckChanged,
-    required this.onToggleExpand,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Checkbox(
-          value: isChecked,
-          onChanged: onCheckChanged,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          side: const BorderSide(color: Colors.grey),
-          activeColor: const Color(0xFF1A56DB),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: Responsive.width(15, context),
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-        GestureDetector(
-          onTap: onToggleExpand,
-          child: Icon(
-            isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-            size: Responsive.width(20, context),
-            color: Colors.black54,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SubCheckbox extends StatelessWidget {
-  final String label;
-  final bool value;
-  final ValueChanged<bool?> onChanged;
-
-  const _SubCheckbox({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Row(
-        children: [
-          Checkbox(
-            value: value,
-            onChanged: onChanged,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-            side: const BorderSide(color: Colors.grey),
-            activeColor: const Color(0xFF1A56DB),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: Responsive.width(13, context),
-              color: Colors.black87,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

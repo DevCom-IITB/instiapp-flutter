@@ -1,7 +1,7 @@
 // widget showing only dates in a single row
 
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import '../../blocs/new_calendar_bloc.dart';
 
 class DatesRowWidget extends StatelessWidget {

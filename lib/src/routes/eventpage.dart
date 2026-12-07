@@ -11,10 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 // import 'package:share/share.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:InstiApp/src/routes/feedpage.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:markdown/markdown.dart' as markdown;
@@ -88,17 +87,6 @@ class _EventPageState extends State<EventPage> {
     });
   }
 
-  Map<String, String> parentBody = {
-    "Culturals@IITB": "ICC",
-    "IITB Sports": "ISC",
-    "Tech@IITB": "ITC",
-    "IIT Bombay": "I.B.",
-    "Hostel Affairs": "HA",
-    "Departments": "IITB",
-    "DevCom": "DC",
-    "Placement Cell": "IITB"
-  };
-
   String _buildVenueText(Event? ev) {
     if (ev == null) return 'Venue not specified';
     final room = ev.venueRoom?.trim();
@@ -161,13 +149,6 @@ class _EventPageState extends State<EventPage> {
         });
       });
       isfirstbuild = false;
-    }
-    String? parentBodyName = "";
-    if (fullbody != null &&
-        fullbody!.bodyParents != null &&
-        fullbody!.bodyParents!.isNotEmpty) {
-      parentBodyName = parentBody[fullbody!.bodyParents![0].bodyName] ??
-          fullbody!.bodyParents![0].bodyName;
     }
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
       statusBarColor: Color.fromRGBO(246, 246, 246, 1),

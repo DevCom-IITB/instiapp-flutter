@@ -3,18 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => MediaQuery.of(context).size.height * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class Quicklinks extends StatefulWidget {
   const Quicklinks({super.key});
@@ -109,7 +98,6 @@ class _QuicklinksState extends State<Quicklinks> {
   @override
   Widget build(BuildContext context) {
     final responsive = Responsive(context);
-    final size = MediaQuery.of(context).size;
 
     Map<String, Map<String, String>> quickLinks = {
       "DevCom": {

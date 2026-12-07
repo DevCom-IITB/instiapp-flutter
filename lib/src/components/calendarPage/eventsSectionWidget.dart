@@ -3,11 +3,10 @@
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:date_format/date_format.dart';
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import '../../api/response/calendar_feed_response.dart';
 import '../../api/model/calendar_item.dart';
 import 'package:intl/intl.dart';
-import '../../blocs/new_calendar_bloc.dart';
 
 
 class EventsSectionWidget extends StatefulWidget {

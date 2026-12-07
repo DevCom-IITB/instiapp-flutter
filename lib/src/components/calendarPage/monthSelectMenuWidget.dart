@@ -1,7 +1,7 @@
 // this contains entire section of month selection menu
 
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import './monthNameBox.dart';
 
 class MonthSelectMenuWidget extends StatelessWidget {

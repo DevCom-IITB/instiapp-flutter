@@ -1,14 +1,38 @@
 import 'package:flutter/material.dart';
 
-// Responsive.height(10,context) means saying 10% of the height of the screen
-
+// Two ways to scale a design value to the current screen:
+//   Responsive(context).w(16) / .h(16) / .sp(16)  -> 411 x 914 design
+//   Responsive.width(16, context) / .height / .text -> 412 x 917 design
 class Responsive {
-  static width(double size, BuildContext context) {
-    return MediaQuery.of(context).size.width * (size / 100);
+  final BuildContext context;
+  final double baseWidth;
+  final double baseHeight;
+  final double bottomPadding;
+
+  Responsive(this.context,
+      {this.baseWidth = 411, this.baseHeight = 914, this.bottomPadding = 0});
+
+  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
+  double h(double px) =>
+      (MediaQuery.of(context).size.height - bottomPadding) * (px / baseHeight);
+  double sp(double px) => w(px); // scale text with width
+
+  static const double _designWidth = 412.0;
+  static const double _designHeight = 917.0;
+
+  static double width(double size, BuildContext context) {
+    double screenWidth = MediaQuery.of(context).size.width;
+    return size * (screenWidth / _designWidth);
   }
 
-  static height(double size, BuildContext context) {
-    return MediaQuery.of(context).size.height * (size / 100);
+  static double height(double size, BuildContext context) {
+    double screenHeight = MediaQuery.of(context).size.height;
+    return size * (screenHeight / _designHeight);
+  }
+
+  static double text(double size, BuildContext context) {
+    double screenWidth = MediaQuery.of(context).size.width;
+    return size * (screenWidth / _designWidth);
   }
 }
 
@@ -55,22 +79,3 @@ class RS {
   }
 }
 
-// ------- Orientation helpers -------
-extension RSX on BuildContext {
-  bool get isLandscape => MediaQuery.of(this).orientation == Orientation.landscape;
-  bool get isPortrait  => MediaQuery.of(this).orientation == Orientation.portrait;
-  Size get screenSize  => MediaQuery.of(this).size;
-  double get shortest  => screenSize.shortestSide;
-  bool get isTablet    => shortest >= 600;
-}
-
-class RSGrid {
-  /// Adaptive column count based on a target tile width in your 412px design.
-  static int columns(BuildContext context, {double targetTileW = 180, int min = 1, int max = 6}) {
-    final w = MediaQuery.of(context).size.width;
-    final cols = (w / RS.sw(context, targetTileW)).floor();
-    if (cols < min) return min;
-    if (cols > max) return max;
-    return cols;
-  }
-}

@@ -1,6 +1,6 @@
 import 'package:InstiApp/src/components/calendarPage/weekViewWidget.dart';
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class WeekCalendarScroll extends StatefulWidget {
   final ValueChanged<DateTime>? onDateSelected;

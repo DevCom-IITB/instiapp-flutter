@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import './datesRowWidget.dart';
 import './daysOfWeekWidget.dart';
 

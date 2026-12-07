@@ -4,8 +4,6 @@ import 'package:InstiApp/src/api/model/buynsellPost.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:rxdart/rxdart.dart';
 
-enum BnSType { All }
-
 class BuynSellPostBloc {
   final String storageID = "BuynSellPost";
 

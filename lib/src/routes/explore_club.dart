@@ -3,19 +3,14 @@ import 'dart:ui';
 
 import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/api/model/body.dart';
-import 'package:InstiApp/src/api/model/role.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
-import 'package:InstiApp/src/drawer.dart';
-import 'package:InstiApp/src/routes/bodypage.dart' hide Responsive;
-import 'package:InstiApp/src/routes/explore_club.dart';
-import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:camera/camera.dart';
+import 'package:InstiApp/src/routes/bodypage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:markdown/markdown.dart' as markdown;
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/shimmers/shimmer_body_tile.dart';
 import 'package:InstiApp/src/shimmers/header_description.dart';
 import 'package:InstiApp/src/shimmers/header_title.dart';
@@ -98,7 +93,6 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
   List<Body> Childrens = [];
 
   bool _isLoading = true;
-  bool _hasError = false;
   Map<String, String> bodyIdToImage = {
     "91199c20-7488-41c5-9f6b-6f6c7c5b897d": "assets/explore/cultBG.png",
     "81e05a1a-7fd1-45b5-84f6-074e52c0f085": "assets/explore/techBG.png",
@@ -125,7 +119,6 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
 
     setState(() {
       _isLoading = true;
-      _hasError = false;
     });
 
     try {
@@ -149,13 +142,11 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
       setState(() {
         body = b;
         _isLoading = false;
-        _hasError = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _hasError = true;
       });
     }
   }
@@ -213,7 +204,6 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
           resizeToAvoidBottomInset: false,
           backgroundColor: Color.fromRGBO(246, 246, 246, 1),
           key: _scaffoldKey,
-          // drawer: NavDrawer(),
           body: Column(
             children: [
               // Fixed Header

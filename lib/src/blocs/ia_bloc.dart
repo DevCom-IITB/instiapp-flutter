@@ -12,29 +12,16 @@ import 'package:InstiApp/src/api/model/community.dart';
 import 'package:InstiApp/src/api/model/event.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
 import 'package:InstiApp/src/api/model/notification.dart' as ntf;
-import 'package:InstiApp/src/api/model/role.dart';
 import 'package:InstiApp/src/api/model/user.dart';
-import 'package:InstiApp/src/api/model/venter.dart';
-import 'package:InstiApp/src/api/request/achievement_hidden_patch_request.dart';
 import 'package:InstiApp/src/api/request/postFAQ_request.dart';
 import 'package:InstiApp/src/api/request/user_fcm_patch_request.dart';
-import 'package:InstiApp/src/api/request/user_scn_patch_request.dart';
 import 'package:InstiApp/src/api/response/alumni_login_response.dart';
 import 'package:InstiApp/src/api/response/popup_notification_response.dart';
-import 'package:InstiApp/src/api/response/getencr_response.dart';
-import 'package:InstiApp/src/blocs/ach_to_vefiry_bloc.dart';
-import 'package:InstiApp/src/blocs/achievementform_bloc.dart';
 import 'package:InstiApp/src/blocs/blog_bloc.dart';
 import 'package:InstiApp/src/blocs/buynsell_post_bloc.dart';
-import 'package:InstiApp/src/blocs/calendar_bloc.dart';
 import 'package:InstiApp/src/blocs/community_bloc.dart';
 import 'package:InstiApp/src/blocs/community_post_bloc.dart';
-import 'package:InstiApp/src/blocs/complaints_bloc.dart';
-import 'package:InstiApp/src/blocs/drawer_bloc.dart';
 import 'package:InstiApp/src/blocs/explore_bloc.dart';
-import 'package:InstiApp/src/blocs/lost_and_found_bloc.dart';
-import 'package:InstiApp/src/blocs/map_bloc.dart';
-import 'package:InstiApp/src/blocs/mess_calendar_bloc.dart';
 import 'package:InstiApp/src/api/response/calendar_feed_response.dart';
 import 'package:InstiApp/src/api/model/calendar_item.dart';
 import 'package:InstiApp/src/api/model/resobin_course.dart';
@@ -53,8 +40,6 @@ import 'package:rxdart/rxdart.dart';
 // import 'package:http/browser_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:InstiApp/src/api/response/calendar_preference_response.dart';
-
-enum AddToCalendar { AlwaysAsk, Yes, No }
 
 ColorSwatch _getMatSwatch(int darkColor, int lightColor) {
   return MaterialColor(
@@ -136,23 +121,11 @@ class InstiAppBloc {
 
   // Sub Blocs
   late PostBloc placementBloc;
-  late PostBloc externalBloc;
   late PostBloc trainingBloc;
-  late PostBloc newsBloc;
-  late PostBloc queryBloc;
-  late PostBloc chatBotBloc;
   late ExploreBloc exploreBloc;
-  late CalendarBloc calendarBloc;
-  late MessCalendarBloc messCalendarBloc;
-  late ComplaintsBloc complaintsBloc;
-  late DrawerBloc drawerState;
-  late MapBloc mapBloc;
-  late Bloc achievementBloc;
-  late VerifyBloc bodyAchBloc;
   late CommunityBloc communityBloc;
   late CommunityPostBloc communityPostBloc;
   late BuynSellPostBloc buynSellPostBloc;
-  late LostAndFoundPostBloc lostAndFoundPostBloc;
   // actual current state
   Session? currSession;
   CalendarPreferencesResponse? calendarPreferences;
@@ -191,20 +164,6 @@ class InstiAppBloc {
       appColors[6],
     ]
   ];
-
-  // Default Add To Calendar
-  AddToCalendar _addToCalendarSetting = AddToCalendar.AlwaysAsk;
-
-  AddToCalendar get addToCalendarSetting => _addToCalendarSetting;
-
-  set addToCalendarSetting(AddToCalendar mAddToCalendarSetting) {
-    if (mAddToCalendarSetting != _addToCalendarSetting) {
-      _addToCalendarSetting = mAddToCalendarSetting;
-      SharedPreferences.getInstance().then((s) {
-        s.setInt("addToCalendarSetting", _addToCalendarSetting.index);
-      });
-    }
-  }
 
   // Default Calendars to add
   List<String> _defaultCalendarsSetting = <String>[];
@@ -256,23 +215,6 @@ class InstiAppBloc {
     }
   }
 
-  // all pages
-  Map<String, int> pageToIndex = {
-    '/feed': 0,
-    '/news': 1,
-    '/explore': 2,
-    '/mess': 3,
-    '/placeblog': 4,
-    '/trainblog': 5,
-    '/calendar': 6,
-    '/map': 7,
-    '/complaints': 8,
-    '/quicklinks': 9,
-    '/settings': 10,
-    '/externalblog': 12,
-    '/groups': 15,
-  };
-
   // MaterialApp reference
   GlobalKey<MyAppState> wholeAppKey;
 
@@ -284,51 +226,21 @@ class InstiAppBloc {
     client = InstiAppApi(dio);
     clientChatBot = ChatBotApi(dio);
     placementBloc = PostBloc(this, postType: PostType.Placement);
-    externalBloc = PostBloc(this, postType: PostType.External);
     trainingBloc = PostBloc(this, postType: PostType.Training);
-    newsBloc = PostBloc(this, postType: PostType.NewsArticle);
-    queryBloc = PostBloc(this, postType: PostType.Query);
-    chatBotBloc = PostBloc(this, postType: PostType.ChatBot);
     exploreBloc = ExploreBloc(this);
-    calendarBloc = CalendarBloc(this);
-    // complaintsBloc = ComplaintsBloc(this);
-    drawerState = DrawerBloc(homepageName, highlightPageIndexVal: 0);
     navigatorObserver = MNavigatorObserver(this);
-    mapBloc = MapBloc(this);
-    achievementBloc = Bloc(this);
-    bodyAchBloc = VerifyBloc(this);
-    messCalendarBloc = MessCalendarBloc(this);
     communityBloc = CommunityBloc(this);
     communityPostBloc = CommunityPostBloc(this);
     buynSellPostBloc = BuynSellPostBloc(this);
-    lostAndFoundPostBloc = LostAndFoundPostBloc(this);
 
     _initNotificationBatch();
-  }
-
-  // Settings bloc
-  Future<void> updateHomepage(String s) async {
-    homepageName = s;
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setString("homepage", s);
-  }
-
-  Future<void> patchUserShowContactNumber(bool userShowContactNumber) async {
-    var userMe = await client.patchSCNUserMe(getSessionIdHeader(),
-        UserSCNPatchRequest()..userShowContactNumber = userShowContactNumber);
-    currSession?.profile = userMe;
-    updateSession(currSession!);
   }
 
   // PostBloc helper function
   PostBloc? getPostsBloc(PostType blogType) {
     return {
       PostType.Placement: placementBloc,
-      PostType.External: externalBloc,
       PostType.Training: trainingBloc,
-      PostType.NewsArticle: newsBloc,
-      PostType.Query: queryBloc,
-      PostType.ChatBot: chatBotBloc,
     }[blogType];
   }
 
@@ -379,11 +291,6 @@ class InstiAppBloc {
     } catch (e) {
       debugPrint('Unexpected error in updateHostels: $e');
     }
-  }
-
-  Future<String?> getQRString() async {
-    GetEncrResponse res = await client.getEncr(getSessionIdHeader());
-    return res.qrstring;
   }
 
   Future<List<PopupNotificationResponse>> getPopupNotifications() async {
@@ -458,35 +365,11 @@ class InstiAppBloc {
     }
   }
 
-  // Your Achievement Bloc
-  Future<void> updateAchievements() async {
-    var yourAchievementResponse =
-        await client.getYourAchievements(getSessionIdHeader());
-    _achievements = yourAchievementResponse;
-    _achievementSubject.add(UnmodifiableListView(_achievements));
-  }
-
   // Notifications bloc
-  void updateNotificationPermission(bool permitted) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setBool("notifP", permitted);
-  }
-
-  Future<bool?> hasNotificationPermission() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return prefs.getBool("notifP");
-  }
-
   Future<void> updateNotifications() async {
     var notifs = await client.getNotifications(getSessionIdHeader());
 
     _notifications = notifs;
-    _notificationsSubject.add(UnmodifiableListView(_notifications));
-  }
-
-  Future clearAllNotifications() async {
-    await client.markAllNotificationsRead(getSessionIdHeader());
-    _notifications = [];
     _notificationsSubject.add(UnmodifiableListView(_notifications));
   }
 
@@ -522,10 +405,6 @@ class InstiAppBloc {
     return uuid == "me"
         ? (currSession?.profile ?? await client.getUserMe(getSessionIdHeader()))
         : await client.getUser(getSessionIdHeader(), uuid);
-  }
-
-  Future<Complaint?>? getComplaint(String uuid, {bool reload = false}) async {
-    return complaintsBloc.getComplaint(uuid, reload: reload);
   }
 
   // Section
@@ -587,19 +466,6 @@ class InstiAppBloc {
     }
   }
 
-  Future<void> updateHiddenAchievement(
-      Achievement achievement, bool hidden) async {
-    try {
-      // print("Updating hidden");
-      await client.toggleHidden(getSessionIdHeader(), achievement.id ?? "",
-          AchievementHiddenPathRequest()..hidden = hidden);
-      achievement.hidden = hidden;
-      // print("Updated hidden");
-    } catch (e) {
-      // print(e);
-    }
-  }
-
   Future<void> postFAQ(PostFAQRequest postFAQRequest) async {
     try {
       await client.postFAQ(getSessionIdHeader(), postFAQRequest);
@@ -629,46 +495,6 @@ class InstiAppBloc {
     } catch (ex) {
       // print(ex);
     }
-  }
-
-  bool editEventAccess(Event event) {
-    return currSession?.profile?.userRoles?.any((r) => r.roleBodies!.any(
-            (b) => event.eventBodies!.any((b1) => b.bodyID == b1.bodyID))) ??
-        false;
-  }
-
-  List<Body> getBodiesWithPermission(String permission) {
-    if (currSession?.profile == null) {
-      return [];
-    }
-    List<Body> bodies = [];
-    List<Role>? roles = this.currSession?.profile?.userRoles!;
-    if (roles != null) {
-      for (Role role in roles) {
-        if (role.rolePermissions!.contains(permission)) {
-          for (Body body in role.roleBodies!) {
-            bodies.add(body);
-          }
-        }
-      }
-    }
-    return bodies;
-  }
-
-  bool deleteEventAccess(Event event) {
-    for (Body body in event.eventBodies!) {
-      if (this
-              .getBodiesWithPermission('DelE')
-              .map((e) => e.bodyID!)
-              .toList()
-              .indexOf(body.bodyID!) !=
-          -1) {
-        return true;
-      }
-    }
-    return currSession?.profile?.userRoles?.any((r) => r.roleBodies!.any(
-            (b) => event.eventBodies!.any((b1) => b.bodyID == b1.bodyID))) ??
-        false;
   }
 
   bool editBodyAccess(Body body) {
@@ -702,11 +528,6 @@ class InstiAppBloc {
         }
       }
     }
-    if (prefs.getKeys().contains("homepage")) {
-      homepageName = prefs.getString("homepage") ?? homepageName;
-      int? x = pageToIndex[homepageName];
-      drawerState.setPageIndex(x!);
-    }
     if (prefs.getKeys().contains("brightness")) {
       int? x = prefs.getInt("brightness");
       if (x != null) _brightness = AppBrightness.values[x];
@@ -728,10 +549,6 @@ class InstiAppBloc {
         else
           _primaryColor = appColors[x];
       }
-    }
-    if (prefs.getKeys().contains("addToCalendarSetting")) {
-      int? x = prefs.getInt("addToCalendarSetting");
-      if (x != null) _addToCalendarSetting = AddToCalendar.values[x];
     }
     if (prefs.getKeys().contains("defaultCalendarsSetting")) {
       _defaultCalendarsSetting =
@@ -1272,10 +1089,6 @@ class InstiAppBloc {
     }
 
     exploreBloc.saveToCache(sharedPrefs: prefs);
-    // complaintsBloc?.saveToCache(sharedPrefs: prefs);
-    calendarBloc.saveToCache(sharedPrefs: prefs);
-    messCalendarBloc.saveToCache(sharedPrefs: prefs);
-    mapBloc.saveToCache(sharedPrefs: prefs);
   }
 
   Future restoreFromCache({SharedPreferences? sharedPrefs}) async {
@@ -1329,10 +1142,6 @@ class InstiAppBloc {
     }
 
     exploreBloc.restoreFromCache(sharedPrefs: prefs);
-    // complaintsBloc?.restoreFromCache(sharedPrefs: prefs);
-    calendarBloc.restoreFromCache(sharedPrefs: prefs);
-    messCalendarBloc.restoreFromCache(sharedPrefs: prefs);
-    mapBloc.restoreFromCache(sharedPrefs: prefs);
   }
 
   // Set batch number on icon for iOS

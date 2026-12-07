@@ -2,36 +2,17 @@ import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/community_bloc.dart';
 import 'package:InstiApp/src/routes/community.dart';
-import 'package:InstiApp/src/utils/customappbar.dart';
-import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/api/model/community.dart';
-import 'package:InstiApp/src/routes/communitydetails.dart';
 import 'package:InstiApp/src/api/model/body.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 // import 'package:share/share.dart';
-import 'package:share_plus/share_plus.dart';
 import 'dart:ui';
 
-import '../utils/share_url_maker.dart';
-
 // import 'package:flutter/rendering.dart';
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => MediaQuery.of(context).size.height * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
 
 class CommunityPage extends StatefulWidget {
   @override
@@ -142,7 +123,6 @@ class _CommunityPageState extends State<CommunityPage> {
           ),
         ),
       ),
-      // drawer: NavDrawer(),
       // bottomNavigationBar: MyBottomAppBar(
       //   shape: RoundedNotchedRectangle(),
       //   child: Row(

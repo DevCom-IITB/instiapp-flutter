@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:InstiApp/src/api/model/buynsellPost.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
@@ -220,45 +219,6 @@ class _ImagePreviewPageState extends State<ImagePreviewPage> {
             );
           },
         ),
-      ),
-    );
-  }
-
-  Widget _buildWhatsAppButton(String phoneNumber) {
-    return Container(
-      width: RS.sw(context, 48),
-      height: RS.sh(context, 48),
-      margin: const EdgeInsets.only(left: 12, top: 4, bottom: 4, right: 4),
-      decoration: BoxDecoration(
-        color: Color.fromRGBO(37, 211, 102, 1),
-        shape: BoxShape.circle,
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: IconButton(
-        iconSize: 28,
-        icon: SizedBox(
-          width: 28,
-          height: 28,
-          child: Image.asset('assets/buynsell/whatsapplogo.png'),
-        ),
-        onPressed: () async {
-          if (phoneNumber.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("No phone number available")),
-            );
-            return;
-          }
-
-          final whatsappNumber = _getWhatsAppNumber(phoneNumber);
-          final url = 'https://wa.me/$whatsappNumber';
-          if (await canLaunchUrl(Uri.parse(url))) {
-            await launchUrl(Uri.parse(url));
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Could not launch WhatsApp')),
-            );
-          }
-        },
       ),
     );
   }

@@ -5,7 +5,6 @@ import 'package:InstiApp/src/blocs/ia_bloc.dart';
 // import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/routes/eventpage.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
 // import 'package:InstiApp/src/utils/title_with_backbutton.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -323,11 +322,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
             );
           } else if (notification.isEvent) {
             EventPage.navigateWith(context, bloc, notification.getEvent());
-          } else if (notification.isNews) {
-            Navigator.of(context).pushNamed("/news");
-          } else if (notification.isComplaintComment) {
-            Navigator.of(context).pushNamed(
-                "/complaint/${notification.getComment().complaintID}?reload=true");
           }
 
           bloc.client.markNotificationRead(

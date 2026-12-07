@@ -8,29 +8,16 @@ import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/routes/communitypostpage.dart';
 import 'package:InstiApp/src/routes/exploreimagepreview.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
 import 'package:InstiApp/src/utils/share_url_maker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:intl/intl.dart';
 // import 'package:share/share.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/custom_dialog.dart';
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;  
-  final double baseHeight;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => MediaQuery.of(context).size.height * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class Communitypostwidget extends StatefulWidget {
   final CommunityPost communityPost;

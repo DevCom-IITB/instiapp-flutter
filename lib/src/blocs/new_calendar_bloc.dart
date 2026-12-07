@@ -1,9 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:InstiApp/src/api/response/calendar_feed_response.dart';
-import 'package:InstiApp/src/blocs/ia_bloc.dart';
-
 class NewCalendarState {
   final DateTime currentDate;
   final DateTime selectedDate;
@@ -38,18 +35,10 @@ class NewCalendarCubit extends ChangeNotifier {
   DateTime get currentDate => _state.currentDate;
   DateTime get selectedDate => _state.selectedDate;
 
-  int get selectedDay => _state.selectedDate.day;
   int get selectedMonth => _state.selectedDate.month;
-  int get selectedYear => _state.selectedDate.year;
-  String get selectedWeekday => _weekdayLabel(_state.selectedDate.weekday);
 
   static DateTime _normalize(DateTime date) =>
       DateTime(date.year, date.month, date.day);
-
-  static String _weekdayLabel(int weekday) {
-    const labels = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return labels[weekday - 1];
-  }
 
   bool isSelected(DateTime date) {
     final normalized = _normalize(date);
@@ -100,29 +89,3 @@ class NewCalendarScope extends InheritedNotifier<NewCalendarCubit> {
   }
 }
 
-class NewCalendarBloc {
-  final InstiAppBloc bloc;
-
-  final ValueNotifier<CalendarFeedResponse?> _calendarNotifier =
-      ValueNotifier<CalendarFeedResponse?>(null);
-
-  ValueListenable<CalendarFeedResponse?> get calendar => _calendarNotifier;
-
-  NewCalendarBloc(this.bloc);
-
-  Future<CalendarFeedResponse> fetchCalendar(
-    String sessionId,
-    String start,
-    String end,
-  ) async {
-    final response = await bloc.getCalendarFeedCombined(
-      sessionId,
-      start,
-      end,
-      'Asia/Kolkata',
-    );
-    debugPrint('Calendar Response: $response');
-    _calendarNotifier.value = response;
-    return response;
-  }
-}

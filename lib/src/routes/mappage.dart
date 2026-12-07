@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:InstiApp/src/utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:jaguar/jaguar.dart' as jag;
 import 'package:flutter_webview_pro/webview_flutter.dart' as webview;
 
 class MapPage extends StatefulWidget {
@@ -47,8 +46,6 @@ class _MapPageState extends State<MapPage> {
       }, 100);
     })();
   ''';
-
-  late jag.Jaguar server;
 
   static const String mapBaseUrl = "https://iitbmap.pages.dev/";
 

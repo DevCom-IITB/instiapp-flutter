@@ -11,7 +11,6 @@ import '../api/model/user.dart';
 import 'buynsell_info.dart';
 
 import 'package:flutter/material.dart';
-import '../widgets/appbar.dart';
 import 'bnscreatepost.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/widgets/custom_dialog.dart';

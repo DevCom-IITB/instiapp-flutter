@@ -79,5 +79,4 @@ class HostelMess {
 
   Map<String, dynamic> toJson() => _$HostelMessToJson(this);
 
-  getDayName() => dayToName[this.day];
 }

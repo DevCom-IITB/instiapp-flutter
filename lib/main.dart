@@ -3,44 +3,25 @@ import 'dart:async';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/routes/aboutpage.dart';
-import 'package:InstiApp/src/routes/achievement_form.dart';
 import 'package:InstiApp/src/routes/alumniLoginPage.dart';
 import 'package:InstiApp/src/routes/alumni_OTP_Page.dart';
 import 'package:InstiApp/src/routes/bodypage.dart';
 import 'package:InstiApp/src/routes/buynsell_info.dart';
 import 'package:InstiApp/src/routes/buynsell_page.dart';
-import 'package:InstiApp/src/routes/calendarpage.dart';
 import 'package:InstiApp/src/routes/communitydetails.dart';
 import 'package:InstiApp/src/routes/communitypage.dart';
 import 'package:InstiApp/src/routes/communitypostpage.dart';
 import 'package:InstiApp/src/routes/createpost_form.dart';
-import 'package:InstiApp/src/routes/event_form.dart';
-// import 'package:InstiApp/src/routes/complaintpage.dart';
-// import 'package:InstiApp/src/routes/complaintspage.dart';
 import 'package:InstiApp/src/routes/eventpage.dart';
-import 'package:InstiApp/src/routes/explore_club.dart';
 import 'package:InstiApp/src/routes/explorepage.dart';
-// import 'package:InstiApp/src/routes/externalblogpage.dart';
 import 'package:InstiApp/src/routes/homepage.dart';
 import 'package:InstiApp/src/routes/loginpage.dart';
-import 'package:InstiApp/src/routes/lostandfoundfeedpage.dart';
-import 'package:InstiApp/src/routes/lostandfoundinfo.dart';
 import 'package:InstiApp/src/routes/mappage.dart';
-import 'package:InstiApp/src/routes/messcalendarpage.dart';
-import 'package:InstiApp/src/routes/messpage.dart';
-// import 'package:InstiApp/src/routes/newcomplaintpage.dart';
 import 'package:InstiApp/src/routes/notificationspage.dart';
-// import 'package:InstiApp/src/routes/placementblogpage.dart';
-import 'package:InstiApp/src/routes/putentitypage.dart';
-import 'package:InstiApp/src/routes/qrpage.dart';
-import 'package:InstiApp/src/routes/queryaddpage.dart';
 import 'package:InstiApp/src/routes/quicklinks.dart';
-import 'package:InstiApp/src/routes/settingspage.dart';
-// import 'package:InstiApp/src/routes/trainingblogpage.dart';
 import 'package:InstiApp/src/routes/blogpage.dart';
 import 'package:InstiApp/src/routes/researchblogpage.dart'; // new
 import 'package:InstiApp/src/routes/userpage.dart';
-import 'package:InstiApp/src/routes/your_achievements.dart';
 import 'package:InstiApp/src/utils/app_brightness.dart';
 import 'package:InstiApp/src/utils/notif_settings.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
@@ -381,7 +362,6 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
               ),
             );
           } else if (temp.startsWith("/group/")) {
-            widget.bloc.drawerState.setPageIndex(15);
             return _buildRoute(
               settings,
               CommunityDetails(
@@ -390,30 +370,11 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
               ),
             );
           } else if (temp.startsWith("/communitypost/")) {
-            widget.bloc.drawerState.setPageIndex(15);
             return _buildRoute(
               settings,
               CommunityPostPage(
                 communityPostFuture: widget.bloc.communityPostBloc
                     .getCommunityPost(temp.split("/communitypost/")[1]),
-              ),
-            );
-          } else if (temp.startsWith("/putentity/event/")) {
-            return _buildRoute(
-              settings,
-              EventForm(
-                entityID: temp.split("/putentity/event/")[1],
-                cookie: widget.bloc.getSessionIdHeader(),
-                creator: widget.bloc.currSession!.profile!,
-              ),
-            );
-          } else if (temp.startsWith("/putentity/body/")) {
-            return _buildRoute(
-              settings,
-              PutEntityPage(
-                isBody: true,
-                entityID: temp.split("/putentity/body/")[1],
-                cookie: widget.bloc.getSessionIdHeader(),
               ),
             );
           } else if (temp.startsWith("/map/")) {
@@ -429,14 +390,6 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
               final postId = uri.pathSegments[1];
               return _buildRoute(settings, BuyAndSellInfoPage(postId: postId));
             }
-          } else if (temp.startsWith("/lostandfound/info")) {
-            return _buildRoute(
-              settings,
-              LostAndFoundInfoPage(
-                item: widget.bloc.lostAndFoundPostBloc
-                    .getLostAndFoundPost(temp.split("/lostandfound/info")[1]),
-              ),
-            );
           } else {
             switch (settings.name) {
               case "/":
@@ -448,8 +401,6 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     navigatorKey: navigatorKey,
                   ),
                 );
-              case "/mess":
-                return _buildRoute(settings, MessPage());
               case "/placeblog":
                 return _buildRoute(
                   settings,
@@ -480,37 +431,14 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 return _buildRoute(settings, CommunityPage());
               case "/explore":
                 return _buildRoute(settings, ExplorePage());
-              case "/explore-club":
-                return _buildRoute(settings, ExploreClubPage(onBack: () {}));
-              case "/calendar":
-                return _buildRoute(settings, CalendarPage());
-              case "/putentity/event":
-                return _buildRoute(
-                  settings,
-                  EventForm(cookie: widget.bloc.getSessionIdHeader()),
-                );
               case "/map":
                 return _buildRoute(settings, MapPage());
-              case "/settings":
-                return _buildRoute(settings, SettingsPage());
               case "/notifications":
                 return _buildRoute(settings, NotificationsPage());
               case "/about":
                 return _buildRoute(settings, AboutPage());
-              case "/achievements":
-                return _buildRoute(settings, YourAchievementPage());
-              case "/achievements/add":
-                return _buildRoute(settings, Home());
               case "/posts/add":
                 return _buildRoute(settings, CreatePostPage());
-              case "/lostandfound":
-                return _buildRoute(settings, LostPage());
-              case "/query/add":
-                return _buildRoute(settings, QueryAddPage());
-              case "/messcalendar":
-                return _buildRoute(settings, MessCalendarPage());
-              case "/messcalendar/qr":
-                return _buildRoute(settings, QRPage());
             }
           }
 

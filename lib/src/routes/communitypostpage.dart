@@ -6,30 +6,15 @@ import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:InstiApp/src/utils/communitypostwidget.dart';
 // import 'package:InstiApp/src/utils/share_url_maker.dart';
 import 'package:flutter/material.dart';
-import 'package:InstiApp/src/utils/customappbar.dart';
-import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:InstiApp/src/routes/communitydetails.dart';
-import 'package:InstiApp/src/utils/responsivenew.dart';
 // import 'package:share/share.dart';
 import '../bloc_provider.dart';
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => MediaQuery.of(context).size.height * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class CommunityPostPage extends StatefulWidget {
   final CommunityPost? initialCommunityPost;
@@ -108,7 +93,6 @@ class _CommunityPostPageState extends State<CommunityPostPage> {
               child: Scaffold(
                 key: _scaffoldKey,
                 // extendBodyBehindAppBar: true,
-                // drawer: NavDrawer(),
                 // appBar: CustomAppBar(
                 //   leadingStyle: LeadingStyle(
                 //     icon: Icons.arrow_back,

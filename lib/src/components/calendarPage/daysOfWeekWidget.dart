@@ -1,7 +1,7 @@
 // widget showing Days (Sun to Sat) in row
 
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class DaysOfWeekWidget extends StatelessWidget {
   const DaysOfWeekWidget({Key? key}) : super(key: key);

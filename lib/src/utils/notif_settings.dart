@@ -280,11 +280,6 @@ String routeFromNotification(RichNotification fromMap) {
         NotificationType.BODY: "/body/${fromMap.notificationObjectID ?? ""}",
         NotificationType.EVENT: "/event/${fromMap.notificationObjectID ?? ""}",
         NotificationType.USER: "/user/${fromMap.notificationObjectID ?? ""}",
-        NotificationType.NEWS: "/news",
-        NotificationType.COMPLAINTS:
-            "/complaint/${fromMap.notificationExtra ?? ""}?reload=true",
-        NotificationType.QUERY: "/query",
-        NotificationType.EXTERNAL: "/externalblog",
       }[fromMap.notificationType] ??
       "/";
 }
@@ -329,53 +324,6 @@ void setupNotifications(BuildContext context, InstiAppBloc bloc) async {
       }
     });
   }
-}
-
-void requestNotificationPermission(
-    BuildContext context, InstiAppBloc bloc) async {
-  AwesomeNotifications().isNotificationAllowed().then(
-    (isAllowed) {
-      if (!isAllowed) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('Allow Notifications'),
-            content: Text('Our app would like to send you notifications'),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  bloc.updateNotificationPermission(false);
-                },
-                child: Text(
-                  'Don\'t Allow',
-                  style: TextStyle(color: Colors.grey, fontSize: 18),
-                ),
-              ),
-              TextButton(
-                onPressed: () => AwesomeNotifications()
-                    .requestPermissionToSendNotifications()
-                    .then(
-                  (bool permitted) {
-                    Navigator.pop(context);
-                    bloc.updateNotificationPermission(permitted);
-                  },
-                ),
-                child: Text(
-                  'Allow',
-                  style: TextStyle(
-                    color: Colors.teal,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    },
-  );
 }
 
 /// Send a notification to the user

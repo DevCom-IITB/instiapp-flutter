@@ -1,4 +1,3 @@
-import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
 import 'package:InstiApp/src/utils/title_with_backbutton.dart';
 import 'package:flutter/material.dart';
@@ -146,7 +145,6 @@ class _AboutPageState extends State<AboutPage> {
 
     return Scaffold(
       key: _scaffoldKey,
-      // drawer: NavDrawer(),
       bottomNavigationBar: MyBottomAppBar(
         child: new Row(
           mainAxisSize: MainAxisSize.max,

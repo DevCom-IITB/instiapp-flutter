@@ -8,14 +8,11 @@ import 'package:InstiApp/src/api/model/role.dart';
 import 'package:InstiApp/src/api/model/user.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
-import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/routes/eventpage.dart';
 import 'package:InstiApp/src/routes/exploreimagepreview.dart';
 import 'package:InstiApp/src/routes/userpage.dart';
 import 'package:InstiApp/src/utils/common_widgets.dart';
-import 'package:InstiApp/src/utils/footer_buttons.dart';
 import 'package:InstiApp/src/utils/share_url_maker.dart';
-import 'package:InstiApp/src/utils/title_with_backbutton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dash/flutter_dash.dart';
@@ -25,18 +22,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:markdown/markdown.dart' as markdown;
 import 'package:shimmer/shimmer.dart';
-
-class Responsive {
-  final BuildContext context;
-  final double baseWidth;
-  final double baseHeight;
-
-  Responsive(this.context, {this.baseWidth = 411, this.baseHeight = 914});
-
-  double w(double px) => MediaQuery.of(context).size.width * (px / baseWidth);
-  double h(double px) => MediaQuery.of(context).size.height * (px / baseHeight);
-  double sp(double px) => w(px); // scale text with width
-}
+import 'package:InstiApp/src/utils/responsive.dart';
 
 class BodyPage extends StatefulWidget {
   final Body? initialBody;
@@ -283,7 +269,6 @@ class _BodyPageState extends State<BodyPage> {
       //backgroundColor: Colors.blue[300],
       backgroundColor: Color(0xFFF6F6F6),
       key: _scaffoldKey,
-      // drawer: NavDrawer(),
       // bottomNavigationBar: MyBottomAppBar(
       //   child: new Row(
       //     mainAxisSize: MainAxisSize.max,
@@ -1957,17 +1942,6 @@ class _BodyPageState extends State<BodyPage> {
     return completer.future;
   }
 
-  List<Widget> _nonEmptyListWithHeaderOrEmpty(
-      List<Widget>? list, Widget header) {
-    return list != null
-        ? (list.isNotEmpty ? (list..insert(0, header)) : <Widget>[])
-        : [
-            CircularProgressIndicatorExtended(
-              label: header,
-            )
-          ];
-  }
-
   ElevatedButton _buildFollowBody(ThemeData theme, InstiAppBloc bloc) {
     final responsive = Responsive(context);
     return ElevatedButton(
@@ -2049,21 +2023,6 @@ class _BodyPageState extends State<BodyPage> {
           loadingFollow = false;
           // event has changes
         });
-      },
-    );
-  }
-
-  Widget _buildBodyTile(InstiAppBloc bloc, TextTheme theme, Body body) {
-    return ListTile(
-      title: Text(body.bodyName ?? "", style: theme.titleLarge),
-      subtitle: Text(body.bodyShortDescription ?? "", style: theme.titleSmall),
-      leading: NullableCircleAvatar(
-        body.bodyImageURL ?? "",
-        Icons.people_outline_outlined,
-        heroTag: body.bodyID ?? "",
-      ),
-      onTap: () {
-        BodyPage.navigateWith(context, bloc, body: body);
       },
     );
   }

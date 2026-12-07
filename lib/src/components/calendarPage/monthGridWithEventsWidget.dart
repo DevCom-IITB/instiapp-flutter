@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsivenew.dart';
+import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:date_format/date_format.dart';
 import '../../api/response/calendar_feed_response.dart';
