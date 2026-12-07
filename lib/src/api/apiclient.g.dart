@@ -52,6 +52,66 @@ class _InstiAppApi implements InstiAppApi {
   }
 
   @override
+  Future<List<PopupNotificationResponse>> getPopupNotifications(
+      String sessionID) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Cookie': sessionID};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio.fetch<List<dynamic>>(
+        _setStreamType<List<PopupNotificationResponse>>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/popup-notification/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    var value = _result.data!
+        .map((dynamic i) =>
+            PopupNotificationResponse.fromJson(i as Map<String, dynamic>))
+        .toList();
+    return value;
+  }
+
+  @override
+  Future<void> markPopupAsRead(
+    String sessionId,
+    int popupId,
+  ) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    await _dio.fetch<void>(_setStreamType<void>(Options(
+      method: 'PATCH',
+      headers: _headers,
+      extra: _extra,
+    )
+        .compose(
+          _dio.options,
+          '/popup-notification/${popupId}/mark-as-read/',
+          queryParameters: queryParameters,
+          data: _data,
+        )
+        .copyWith(
+            baseUrl: _combineBaseUrls(
+          _dio.options.baseUrl,
+          baseUrl,
+        ))));
+  }
+
+  @override
   Future<Session> passwordLogin(
     String username,
     String password,
@@ -276,6 +336,190 @@ class _InstiAppApi implements InstiAppApi {
         .map((dynamic i) =>
             PlacementBlogPost.fromJson(i as Map<String, dynamic>))
         .toList();
+    return value;
+  }
+
+  @override
+  Future<BlogFiltersResponse> getPlacementBlogFilters(String sessionId) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio.fetch<Map<String, dynamic>>(
+        _setStreamType<BlogFiltersResponse>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/placementblogs/filters/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogFiltersResponse.fromJson(_result.data!);
+    return value;
+  }
+
+  @override
+  Future<BlogPostsPage> getPlacementBlogPosts(
+    String sessionId,
+    Map<String, dynamic> query,
+  ) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.addAll(query);
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio
+        .fetch<Map<String, dynamic>>(_setStreamType<BlogPostsPage>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/placementblogs/posts/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogPostsPage.fromJson(_result.data!);
+    return value;
+  }
+
+  @override
+  Future<BlogThreadsPage> getPlacementBlogThreads(
+    String sessionId,
+    Map<String, dynamic> query,
+  ) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.addAll(query);
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio
+        .fetch<Map<String, dynamic>>(_setStreamType<BlogThreadsPage>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/placementblogs/threads/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogThreadsPage.fromJson(_result.data!);
+    return value;
+  }
+
+  @override
+  Future<BlogFiltersResponse> getInternshipBlogFilters(String sessionId) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio.fetch<Map<String, dynamic>>(
+        _setStreamType<BlogFiltersResponse>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/internship/filters/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogFiltersResponse.fromJson(_result.data!);
+    return value;
+  }
+
+  @override
+  Future<BlogPostsPage> getInternshipBlogPosts(
+    String sessionId,
+    Map<String, dynamic> query,
+  ) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.addAll(query);
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio
+        .fetch<Map<String, dynamic>>(_setStreamType<BlogPostsPage>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/internship/posts/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogPostsPage.fromJson(_result.data!);
+    return value;
+  }
+
+  @override
+  Future<BlogThreadsPage> getInternshipBlogThreads(
+    String sessionId,
+    Map<String, dynamic> query,
+  ) async {
+    const _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.addAll(query);
+    final _headers = <String, dynamic>{r'Cookie': sessionId};
+    _headers.removeWhere((k, v) => v == null);
+    final Map<String, dynamic>? _data = null;
+    final _result = await _dio
+        .fetch<Map<String, dynamic>>(_setStreamType<BlogThreadsPage>(Options(
+      method: 'GET',
+      headers: _headers,
+      extra: _extra,
+    )
+            .compose(
+              _dio.options,
+              '/internship/threads/',
+              queryParameters: queryParameters,
+              data: _data,
+            )
+            .copyWith(
+                baseUrl: _combineBaseUrls(
+              _dio.options.baseUrl,
+              baseUrl,
+            ))));
+    final value = BlogThreadsPage.fromJson(_result.data!);
     return value;
   }
 
@@ -2439,24 +2683,31 @@ class _InstiAppApi implements InstiAppApi {
   }
 
   @override
-  Future<List<BuynSellPost>> getBuynSellPosts(
-    String sessionId, {
+  Future<BuynSellPostsPage> getBuynSellPostsPage(
+    String sessionId,
+    int page, {
     bool showAll = true,
+    String? query,
   }) async {
     const _extra = <String, dynamic>{};
-    final queryParameters = <String, dynamic>{r'all': showAll};
+    final queryParameters = <String, dynamic>{
+      r'page': page,
+      r'all': showAll,
+      r'query': query,
+    };
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{r'Cookie': sessionId};
     _headers.removeWhere((k, v) => v == null);
     final Map<String, dynamic>? _data = null;
     final _result = await _dio
-        .fetch<List<dynamic>>(_setStreamType<List<BuynSellPost>>(Options(
+        .fetch<Map<String, dynamic>>(_setStreamType<BuynSellPostsPage>(Options(
       method: 'GET',
       headers: _headers,
       extra: _extra,
     )
             .compose(
               _dio.options,
-              '/buy/products',
+              '/buy/v2/products',
               queryParameters: queryParameters,
               data: _data,
             )
@@ -2465,9 +2716,7 @@ class _InstiAppApi implements InstiAppApi {
               _dio.options.baseUrl,
               baseUrl,
             ))));
-    var value = _result.data!
-        .map((dynamic i) => BuynSellPost.fromJson(i as Map<String, dynamic>))
-        .toList();
+    final value = BuynSellPostsPage.fromJson(_result.data!);
     return value;
   }
 
@@ -2882,7 +3131,7 @@ class _InstiAppApi implements InstiAppApi {
             .compose(
               _dio.options,
               '/calendar/preferences/bodies/${id}/',
-              queryParameters: queryParameters, 
+              queryParameters: queryParameters,
               data: _data,
             )
             .copyWith(

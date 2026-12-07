@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:InstiApp/src/api/model/UserTag.dart';
 import 'package:InstiApp/src/api/model/achievements.dart';
 import 'package:InstiApp/src/api/model/body.dart';
+import 'package:InstiApp/src/api/model/blog_api.dart';
 import 'package:InstiApp/src/api/model/buynsellPost.dart';
+import 'package:InstiApp/src/api/model/buynsellPostsPage.dart';
 import 'package:InstiApp/src/api/model/calendar_body.dart';
 import 'package:InstiApp/src/api/model/community.dart';
 import 'package:InstiApp/src/api/model/communityPost.dart';
@@ -58,6 +60,7 @@ import 'package:InstiApp/src/api/response/calendar_preference_response.dart';
 import 'package:InstiApp/src/api/response/calendar_pref_body_response.dart';
 import 'package:InstiApp/src/api/response/calendar_share_response.dart';
 import 'package:InstiApp/src/api/response/calendar_info_response.dart';
+import 'package:InstiApp/src/api/response/popup_notification_response.dart';
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart' as rt;
 
@@ -76,6 +79,17 @@ abstract class InstiAppApi {
 
   @rt.GET("/mess")
   Future<List<Hostel>> getHostelMess();
+
+  @rt.GET("/popup-notification/")
+  Future<List<PopupNotificationResponse>> getPopupNotifications(
+    @rt.Header("Cookie") String sessionID,
+  );
+
+  @rt.PATCH("/popup-notification/{popupId}/mark-as-read/")
+  Future<void> markPopupAsRead(
+    @rt.Header("Cookie") String sessionId,
+    @rt.Path("popupId") int popupId,
+  );
 
   @rt.GET("/pass-login")
   Future<Session> passwordLogin(@rt.Query("username") String username,
@@ -110,6 +124,34 @@ abstract class InstiAppApi {
       @rt.Query("from") int from,
       @rt.Query("num") int number,
       @rt.Query("query") String query);
+
+  @rt.GET("/placementblogs/filters/")
+  Future<BlogFiltersResponse> getPlacementBlogFilters(
+      @rt.Header("Cookie") String sessionId);
+
+  @rt.GET("/placementblogs/posts/")
+  Future<BlogPostsPage> getPlacementBlogPosts(
+      @rt.Header("Cookie") String sessionId,
+      @rt.Queries() Map<String, dynamic> query);
+
+  @rt.GET("/placementblogs/threads/")
+  Future<BlogThreadsPage> getPlacementBlogThreads(
+      @rt.Header("Cookie") String sessionId,
+      @rt.Queries() Map<String, dynamic> query);
+
+  @rt.GET("/internship/filters/")
+  Future<BlogFiltersResponse> getInternshipBlogFilters(
+      @rt.Header("Cookie") String sessionId);
+
+  @rt.GET("/internship/posts/")
+  Future<BlogPostsPage> getInternshipBlogPosts(
+      @rt.Header("Cookie") String sessionId,
+      @rt.Queries() Map<String, dynamic> query);
+
+  @rt.GET("/internship/threads/")
+  Future<BlogThreadsPage> getInternshipBlogThreads(
+      @rt.Header("Cookie") String sessionId,
+      @rt.Queries() Map<String, dynamic> query);
 
   @rt.GET("/external-blog")
   Future<List<ExternalBlogPost>> getExternalBlogFeed(
@@ -431,10 +473,15 @@ abstract class InstiAppApi {
       sessionId, @rt.Body() OfferedAchievements offeredAchievements);
 
 //Buy & Sell
-  @rt.GET('/buy/products')
-  Future<List<BuynSellPost>> getBuynSellPosts(
-      @rt.Header("Cookie") String sessionId,
-      {@rt.Query('all') bool showAll = true});
+  // Paginated variant backed by /buy/v2/products (page size is fixed at
+  // 20 server-side, see BuyAndSellViewSet.list_v2). `page` is 0-indexed.
+  // `query` maps to the `query` GET param read by helpers.misc.query_search
+  // -- the backend ignores it (returns everything) if shorter than 3
+  // chars, so keep that threshold in mind client-side too.
+  @rt.GET('/buy/v2/products')
+  Future<BuynSellPostsPage> getBuynSellPostsPage(
+      @rt.Header("Cookie") String sessionId, @rt.Query('page') int page,
+      {@rt.Query('all') bool showAll = true, @rt.Query('query') String? query});
 
   @rt.GET('/buy/products/{id}')
   Future<BuynSellPost> getBuynSellPost(

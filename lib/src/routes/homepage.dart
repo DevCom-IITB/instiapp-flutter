@@ -3,7 +3,7 @@ import 'dart:collection';
 
 import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/routes/community.dart';
-import 'package:InstiApp/src/routes/communitypage.dart';
+import 'package:InstiApp/src/routes/newCalendarPage.dart';
 import 'package:InstiApp/src/routes/communitypostpage.dart';
 import 'package:InstiApp/src/routes/explorepage.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
@@ -14,15 +14,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import "notificationspage.dart";
 import 'feedpage.dart';
 
 import 'package:InstiApp/src/routes/userpage.dart';
 import 'package:InstiApp/src/api/model/user.dart';
+import 'package:InstiApp/src/api/response/popup_notification_response.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:intl/intl.dart';
 import '../widgets/custom_dialog.dart';
 import '../widgets/bottom_navbar.dart';
+import '../widgets/popup_notification.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:InstiApp/main.dart' as main_app;
@@ -53,6 +56,9 @@ class Homepage extends StatefulWidget {
 }
 
 class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
+  static const String _handledPopupNotificationIdsKey =
+      'handledPopupNotificationIds';
+
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
@@ -364,6 +370,10 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
         setState(() {
           firstBuild = false;
         });
+
+        // Show active popup notifications unless the user has already
+        // dismissed or acted on that notification.
+        _maybeShowCalendarUpdatePopup();
       });
     }
   }
@@ -379,6 +389,137 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
         ),
       );
     });
+  }
+
+  Future<void> _maybeShowCalendarUpdatePopup() async {
+    if (!mounted) return;
+
+    final bloc = BlocProvider.of(context)!.bloc;
+    List<PopupNotificationResponse> popups;
+    try {
+      popups = await bloc.getPopupNotifications();
+    } catch (e) {
+      print('Popup fetch failed: $e');
+      return;
+    }
+
+    if (!mounted || popups.isEmpty) return;
+
+    SharedPreferences preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+    } catch (e, st) {
+      print('Failed to load handled popup notifications: $e');
+      print(st);
+      return;
+    }
+    if (!mounted) return;
+
+    final handledPopupIds =
+        preferences.getStringList(_handledPopupNotificationIdsKey)?.toSet() ??
+            <String>{};
+    PopupNotificationResponse? popup;
+    for (final notification in popups) {
+      if (notification.id == null ||
+          !handledPopupIds.contains(notification.id.toString())) {
+        popup = notification;
+        break;
+      }
+    }
+    if (popup == null) return;
+
+    final selectedPopup = popup;
+    final linkInfo = _parsePopupLink(selectedPopup.links);
+
+    Future<void> persistHandled() async {
+      if (selectedPopup.id == null) return;
+      final preferences = await SharedPreferences.getInstance();
+      final handledIds =
+          preferences.getStringList(_handledPopupNotificationIdsKey) ?? [];
+      final popupId = selectedPopup.id.toString();
+      if (!handledIds.contains(popupId)) {
+        handledIds.add(popupId);
+        final saved = await preferences.setStringList(
+          _handledPopupNotificationIdsKey,
+          handledIds,
+        );
+        if (!saved) {
+          throw StateError('Failed to persist handled popup notification.');
+        }
+      }
+    }
+
+    Future<void> markReadOnServer() async {
+      if (selectedPopup.id == null) return;
+      try {
+        await bloc.markPopupNotificationRead(selectedPopup.id!);
+      } catch (e, st) {
+        print("POPUP HOMEPAGE ERROR: $e");
+        print(st);
+      }
+    }
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withOpacity(0.5),
+      builder: (dialogContext) {
+        Future<void> handlePopupAction() async {
+          try {
+            await persistHandled();
+          } catch (e, st) {
+            print('Failed to persist handled popup notification: $e');
+            print(st);
+          }
+          if (dialogContext.mounted) {
+            Navigator.of(dialogContext).pop();
+          }
+          unawaited(markReadOnServer());
+        }
+
+        return PopupNotification(
+          heading: selectedPopup.heading ?? '',
+          description: selectedPopup.shortDescription ?? '',
+          imageUrl: selectedPopup.imageUrl,
+          ctalabel: (linkInfo['label']?.isNotEmpty ?? false)
+              ? linkInfo['label']!
+              : 'Update now',
+          onDismiss: handlePopupAction,
+          onUpdateNow: () async {
+            await handlePopupAction();
+            await _launchUrl(linkInfo['url']);
+          },
+        );
+      },
+    );
+  }
+
+  Map<String, String?> _parsePopupLink(List<dynamic>? links) {
+    if (links == null || links.isEmpty) return const {'url': null, 'label': null};
+    final first = links.first;
+    if (first is Map) {
+      return {
+        'url': first['url']?.toString(),
+        'label': first['label']?.toString(),
+      };
+    }
+    if (first is String) {
+      return {'url': first, 'label': null};
+    }
+    return const {'url': null, 'label': null};
+  }
+
+  Future<void> _launchUrl(String? urlString) async {
+    if (urlString == null || urlString.isEmpty) return;
+    final uri = Uri.tryParse(urlString);
+    if (uri == null) return;
+
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      // ignore, matches the existing messi-icon link handler's tolerance
+    }
   }
 
   int getCurrentMealSlot() {
@@ -459,14 +600,14 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
                     padding: EdgeInsets.only(bottom: responsive.h(0)),
                     child: ExplorePage(),
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(bottom: responsive.h(80)),
-                    child: CommunityPage(),
-                  ),
                   // Padding(
                   //   padding: EdgeInsets.only(bottom: responsive.h(80)),
-                  //   child: CalendarPage(),
+                  //   child: CommunityPage(),
                   // ),
+                  Padding(
+                    padding: EdgeInsets.only(bottom: responsive.h(80)),
+                    child: CalendarPage(),
+                  ),
                 ],
               ),
 
@@ -487,12 +628,12 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
                       NavBarItem(
                           label: 'Explore',
                           iconPath: 'assets/homepage/icons/search.svg'),
-                      NavBarItem(
-                          label: 'Communities',
-                          iconPath: 'assets/homepage/icons/message-square.svg'),
                       // NavBarItem(
-                      //     label: 'Calendar',
-                      //     iconPath: 'assets/homepage/icons/calendar.svg'),
+                      //     label: 'Communities',
+                      //     iconPath: 'assets/homepage/icons/message-square.svg'),
+                      NavBarItem(
+                          label: 'Calendar',
+                          iconPath: 'assets/homepage/icons/calendar.svg'),
                     ],
                     currentIndex: _currentPageIndex,
                     onTap: _onNavTap,
