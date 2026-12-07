@@ -73,11 +73,9 @@ void main() {
       expect(page.count, 21);
       expect(page.next, 'https://example.test/posts/?page=2');
       expect(page.results.single.id, 'post-uuid');
-      expect(page.results.single.title, 'Example Corp | Software Engineer');
-      expect(
-        page.results.single.internshipDisplayTitle,
-        'Example Corp [Software Engineer]',
-      );
+      // Headings show only raw_company_name, even when roles were extracted.
+      expect(page.results.single.title, 'Example Corp');
+      expect(page.results.single.internshipDisplayTitle, 'Example Corp');
       expect(page.results.single.pinned, isTrue);
       expect(page.results.single.extractedData['category'], 'I1');
       expect(page.results.single.content, 'Post body');

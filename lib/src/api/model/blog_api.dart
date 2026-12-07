@@ -86,18 +86,13 @@ class ApiBlogPost extends Post {
           link: link,
         );
 
-  String get internshipDisplayTitle {
-    final role = extractedData['role'];
-    if (role is! String || role.trim().isEmpty) return rawCompanyName;
-    return '$rawCompanyName [${role.trim()}]';
-  }
+  String get internshipDisplayTitle => rawCompanyName;
 
   factory ApiBlogPost.fromJson(Map<String, dynamic> json) {
     final extractedData = Map<String, dynamic>.from(
       (json['extracted_data'] as Map?) ?? const {},
     );
     final companyName = json['raw_company_name'] as String? ?? '';
-    final role = extractedData['role'] as String? ?? '';
     return ApiBlogPost(
       id: json['id']?.toString() ?? '',
       companySlug: json['company_slug'] as String? ?? '',
@@ -109,7 +104,7 @@ class ApiBlogPost extends Post {
       pinned: json['pinned'] as bool? ?? false,
       extractedData: extractedData,
       rawContent: json['raw_content'] as String? ?? '',
-      title: role.isEmpty ? companyName : '$companyName | $role',
+      title: companyName,
     );
   }
 }
