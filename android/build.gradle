@@ -28,6 +28,28 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+// Some Flutter plugins were written for Android Gradle Plugin 7 and break on
+// AGP 8+: they don't declare a namespace, or they add BuildConfig fields
+// without enabling buildConfig. Fill both in for every plugin module so a
+// fresh setup builds without hand-editing plugins in the pub cache.
+subprojects { sub ->
+    sub.plugins.withId("com.android.library") {
+        sub.android {
+            if (namespace == null) {
+                def manifest = sub.file("src/main/AndroidManifest.xml")
+                if (manifest.exists()) {
+                    def pkg = new groovy.xml.XmlSlurper().parse(manifest).@package.text()
+                    if (pkg) {
+                        namespace = pkg
+                    }
+                }
+            }
+            buildFeatures {
+                buildConfig = true
+            }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(':app')
 }
