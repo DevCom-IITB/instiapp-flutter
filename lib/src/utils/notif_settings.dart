@@ -3,6 +3,7 @@ import 'package:InstiApp/src/api/model/rich_notification.dart';
 import 'package:InstiApp/src/blocs/ia_bloc.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jaguar/utils/string/string.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -416,8 +417,10 @@ Future<void> sendMessage(RemoteMessage message) async {
     }
   }
 
-  // Create the actual notification
-  await createNotification(notif);
+  // iOS already shows the system FCM notification; creating one here would show it twice.
+  if (defaultTargetPlatform != TargetPlatform.iOS) {
+    await createNotification(notif);
+  }
 }
 
 /// Create a notification
