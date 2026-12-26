@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/calendar_widget_week_background"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendar_month"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textColor="@color/calendar_widget_blue"
+            android:textSize="20sp" />
+        <TextView
+            android:id="@+id/calendar_event_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:textColor="#707070"
+            android:textSize="16sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        android:clipChildren="false"
+        android:orientation="horizontal">
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_0"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_0"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_1"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_1"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_2"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_2"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_3"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_3"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_4"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_4"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_5"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_5"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+        <LinearLayout style="@style/CalendarWidget.WeekCell">
+            <TextView
+                android:id="@+id/calendar_weekday_6"
+                style="@style/CalendarWidget.Weekday" />
+            <TextView
+                android:id="@+id/calendar_date_6"
+                style="@style/CalendarWidget.Date" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <ListView
+            android:id="@+id/calendar_events"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="@dimen/calendar_widget_event_gap"
+            android:scrollbarStyle="insideOverlay"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/calendar_status"
+            style="@style/CalendarWidget.Status"
+            android:text="@string/calendar_widget_open" />
+    </FrameLayout>
+</LinearLayout>

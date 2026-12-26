@@ -3,7 +3,6 @@ import 'eventsSectionWidget.dart';
 import '../../api/response/calendar_feed_response.dart';
 import '../../api/model/calendar_item.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
-import 'package:date_format/date_format.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 
 class ListViewWidget extends StatelessWidget {
@@ -26,31 +25,11 @@ class ListViewWidget extends StatelessWidget {
       final bloc = context.findAncestorWidgetOfExactType<BlocProvider>()?.bloc;
       if (bloc == null) return null;
 
-      var sessionHeader = bloc.getSessionIdHeader();
-      if (sessionHeader.isEmpty) {
-        try {
-          await bloc.session
-              .firstWhere((session) => session?.sessionid?.isNotEmpty == true)
-              .timeout(const Duration(seconds: 5));
-        } catch (_) {}
-        sessionHeader = bloc.getSessionIdHeader();
-      }
-
-      if (sessionHeader.isEmpty) {
-        return CalendarFeedResponse(items: []);
-      }
-
       final start = DateTime(day.year, day.month, day.day);
-      final end = start.add(const Duration(days: 1));
-      final isoFormat = [yyyy, '-', mm, '-', dd];
+      final end = DateTime(start.year, start.month, start.day + 1);
 
       try {
-        final response = await bloc.getCalendarFeedCombined(
-          sessionHeader,
-          formatDate(start, isoFormat),
-          formatDate(end, isoFormat),
-          'Asia/Kolkata',
-        );
+        final response = await bloc.loadCalendarRange(start, end);
         final filteredItems =
             response.items.where((item) => item.isOnDay(day)).toList()
               ..sort(CalendarItem.compareStartTime);

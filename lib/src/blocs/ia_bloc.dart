@@ -30,6 +30,7 @@ import 'package:InstiApp/src/api/model/calendar_body.dart';
 import 'package:InstiApp/src/drawer.dart';
 import 'package:InstiApp/src/utils/app_brightness.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:date_format/date_format.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -253,12 +254,14 @@ class InstiAppBloc {
     prefs.setString(_hostelCacheKey, jsonEncode(jsonList));
   }
 
-  Future<List<Hostel>> _loadHostelsFromCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_hostelCacheKey);
+  List<Hostel> _readCachedHostels(SharedPreferences prefs, String key) {
+    final raw = prefs.getString(key);
     if (raw == null) return [];
     final List decoded = jsonDecode(raw);
-    return decoded.map((e) => Hostel.fromJson(e)).toList();
+    return decoded
+        .map((e) => Hostel.fromJson(e))
+        .where((hostel) => !(hostel.id?.startsWith('mock-hostel-') ?? false))
+        .toList();
   }
 
   final _hostelNetworkErrorController = StreamController<bool>.broadcast();
@@ -266,7 +269,8 @@ class InstiAppBloc {
 
   Future<void> updateHostels() async {
     // 1. Load cache FIRST
-    final cached = await _loadHostelsFromCache();
+    final prefs = await SharedPreferences.getInstance();
+    final cached = _readCachedHostels(prefs, _hostelCacheKey);
     if (cached.isNotEmpty) {
       cached.sort((a, b) => a.compareTo(b));
       _hostels = cached;
@@ -901,16 +905,45 @@ class InstiAppBloc {
     return time.trim();
   }
 
+  Future<CalendarFeedResponse> loadCalendarRange(
+    DateTime start,
+    DateTime end, {
+    bool freshSnapshot = false,
+  }) async {
+    const dateFormat = [yyyy, '-', mm, '-', dd];
+    final startDate = formatDate(start, dateFormat);
+    final endDate = formatDate(end, dateFormat);
+    var sessionHeader = getSessionIdHeader();
+    if (sessionHeader.isEmpty) {
+      try {
+        await session
+            .firstWhere((session) => session?.sessionid?.isNotEmpty == true)
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      sessionHeader = getSessionIdHeader();
+    }
+    if (sessionHeader.isEmpty) return CalendarFeedResponse(items: []);
+
+    return getCalendarFeedCombined(
+      sessionHeader,
+      startDate,
+      endDate,
+      'Asia/Kolkata',
+      freshSnapshot: freshSnapshot,
+    );
+  }
+
   Future<CalendarFeedResponse> getCalendarFeedCombined(
     String sessionId,
     String start,
     String end,
-    String tz,
-  ) async {
+    String tz, {
+    bool freshSnapshot = false,
+  }) async {
     final prefs = await getOrFetchCalendarPreferences();
     final cacheKey =
         "${start}_${end}_${prefs.showAllEvents}_${prefs.showInstiappGoing}_${prefs.showInstiappFollowedBodies}_${prefs.showResobin}";
-    if (_calendarFeedCache.containsKey(cacheKey)) {
+    if (!freshSnapshot && _calendarFeedCache.containsKey(cacheKey)) {
       debugPrint('getCalendarFeedCombined: cache hit for key $cacheKey');
       return _calendarFeedCache[cacheKey]!;
     }
@@ -924,12 +957,7 @@ class InstiAppBloc {
       debugPrint(
           'getCalendarFeedCombined: originalFeed fetched successfully with ${originalFeed.items.length} items');
     } catch (e) {
-      if (e is DioException) {
-        debugPrint(
-            'getCalendarFeedCombined: request uri: ${e.requestOptions.uri}');
-        debugPrint(
-            'getCalendarFeedCombined: request headers: ${e.requestOptions.headers}');
-      }
+      if (freshSnapshot) rethrow;
       debugPrint(
           'getCalendarFeedCombined: Error fetching base calendar feed: $e');
       originalFeed = CalendarFeedResponse(items: []);
@@ -945,6 +973,7 @@ class InstiAppBloc {
             await reloadCurrentUser();
             rollNo = currSession?.profile?.userRollNumber;
           } catch (e) {
+            if (freshSnapshot) rethrow;
             debugPrint('Error reloading user profile for rollNo: $e');
           }
         }
@@ -952,16 +981,17 @@ class InstiAppBloc {
 
       if (rollNo != null && rollNo.isNotEmpty) {
         List<ResobinCourse> resobinFeed = [];
-        if (_cachedResobinFeed != null) {
+        if (!freshSnapshot && _cachedResobinFeed != null) {
           resobinFeed = _cachedResobinFeed!;
         } else {
           try {
             resobinFeed =
                 await client.getResobinSchedule(rollNo, "ResInstiance");
-            _cachedResobinFeed = resobinFeed;
+            if (!freshSnapshot) _cachedResobinFeed = resobinFeed;
             debugPrint(
                 'getCalendarFeedCombined: Resobin schedule fetched successfully with ${resobinFeed.length} courses for rollNo $rollNo');
           } catch (e) {
+            if (freshSnapshot) rethrow;
             debugPrint('Error fetching Resobin schedule: $e');
           }
         }
@@ -1049,7 +1079,7 @@ class InstiAppBloc {
     items.sort(CalendarItem.compareStartTime);
 
     final combinedResponse = CalendarFeedResponse(items: items);
-    _calendarFeedCache[cacheKey] = combinedResponse;
+    if (!freshSnapshot) _calendarFeedCache[cacheKey] = combinedResponse;
     return combinedResponse;
   }
 
@@ -1093,16 +1123,9 @@ class InstiAppBloc {
 
   Future restoreFromCache({SharedPreferences? sharedPrefs}) async {
     var prefs = sharedPrefs ?? await SharedPreferences.getInstance();
-    if (prefs.getKeys().contains(messStorageID)) {
-      var x = prefs.getString(messStorageID);
-      if (x != null) {
-        _hostels = json
-            .decode(x)
-            .map((e) => Hostel.fromJson(e))
-            .toList()
-            .cast<Hostel>();
-        _hostelsSubject.add(UnmodifiableListView(_hostels));
-      }
+    if (prefs.containsKey(messStorageID)) {
+      _hostels = _readCachedHostels(prefs, messStorageID);
+      _hostelsSubject.add(UnmodifiableListView(_hostels));
     }
 
     if (prefs.getKeys().contains(eventStorageID)) {

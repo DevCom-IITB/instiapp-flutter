@@ -5,10 +5,15 @@ import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/routes/newCalendarPage.dart';
 import 'package:InstiApp/src/routes/explorepage.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
+import 'package:InstiApp/src/api/model/mess_menu_last_updated.dart';
+import 'package:InstiApp/src/api/apiclient.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/routes/qr_encryption.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:dio/dio.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_dash/flutter_dash.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -40,6 +45,13 @@ class Homepage extends StatefulWidget {
 class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
   static const String _handledPopupNotificationIdsKey =
       'handledPopupNotificationIds';
+  static const String _messMenuHostelKey = 'mess_menu_selected_hostel';
+  static const MethodChannel _messMenuWidgetChannel =
+      MethodChannel('instiapp/mess_menu_widget');
+  static final InstiAppApi _messMenuLastUpdatedApi = InstiAppApi(
+    Dio(BaseOptions(baseUrl: messMenuLastUpdatedApiBaseUrl)),
+    baseUrl: messMenuLastUpdatedApiBaseUrl,
+  );
 
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -48,12 +60,6 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
   Constants myConstants = Constants();
 
   List<String> meals = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
-  List<String> mealTime = [
-    '7:30 AM - 10:00 AM',
-    '12:30 PM - 2:00 PM',
-    '4:30 PM - 6:00 PM',
-    '7:30 PM - 10:00 PM'
-  ];
   List<TimeOfDay> mealEndTimes = [
     TimeOfDay(hour: 10, minute: 0), // Breakfast ends at 10:00 AM
     TimeOfDay(hour: 14, minute: 0), // Lunch ends at 2:00 PM (14:00)
@@ -62,7 +68,10 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
   ];
 
   String _selectedHostel = '1';
+  bool _hasAppliedHostel = false;
   String _selectedDay = 'Monday';
+  String _lastUpdatedText = 'Last updated unavailable';
+  int _lastUpdatedRequestId = 0;
   int selectedMeal = 0;
   bool showQR = false;
   bool firstBuild = true;
@@ -120,6 +129,91 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
         .join(' • ');
 
     return formatted.isEmpty ? 'No menu uploaded' : formatted;
+  }
+
+  void _setLastUpdatedText(String text, int requestId) {
+    if (!mounted || requestId != _lastUpdatedRequestId) return;
+    setState(() => _lastUpdatedText = text);
+  }
+
+  Future<void> _restoreMessMenuHostel(String? profileHostel) async {
+    String? savedHostel;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      savedHostel = preferences.getString(_messMenuHostelKey)?.trim();
+    } catch (error) {
+      debugPrint('Failed to restore the Mess Menu hostel: $error');
+    }
+    if (!mounted || _hasAppliedHostel) return;
+
+    final savedSelection = savedHostel != null && savedHostel.isNotEmpty
+        ? savedHostel
+        : null;
+    final profileSelection = profileHostel?.trim().replaceAll('H-', '');
+    setState(() {
+      _selectedHostel = savedSelection ??
+          (profileSelection?.isNotEmpty == true ? profileSelection! : '1');
+    });
+    if (savedSelection != null) {
+      unawaited(_syncMessMenuWidgetHostel(savedSelection));
+    }
+    unawaited(_loadMessMenuLastUpdated(_selectedHostel));
+  }
+
+  Future<void> _saveMessMenuHostel(String hostel) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!await preferences.setString(_messMenuHostelKey, hostel)) {
+        debugPrint('Failed to save the Mess Menu hostel');
+      }
+    } catch (error) {
+      debugPrint('Failed to save the Mess Menu hostel: $error');
+    }
+    if (_selectedHostel == hostel) {
+      await _syncMessMenuWidgetHostel(hostel);
+    }
+  }
+
+  Future<void> _syncMessMenuWidgetHostel(String hostel) async {
+    try {
+      await _messMenuWidgetChannel.invokeMethod<void>(
+        'syncHostel',
+        {'hostel': hostel},
+      );
+    } on PlatformException catch (error) {
+      debugPrint('Failed to sync mess-menu widget hostel: $error');
+    } on MissingPluginException catch (error) {
+      debugPrint('Mess-menu widget sync is unavailable: $error');
+    }
+  }
+
+  Future<void> _loadMessMenuLastUpdated(String hostel) async {
+    final requestId = ++_lastUpdatedRequestId;
+    setState(() => _lastUpdatedText = 'Checking last update...');
+
+    try {
+      final response = await _messMenuLastUpdatedApi.getMessMenuLastUpdated(
+        messMenuLastUpdatedHostelCode(hostel),
+      );
+      if (!response.success) {
+        throw const FormatException(
+            'Last-updated endpoint returned success=false');
+      }
+
+      _setLastUpdatedText(
+        'Last updated ${DateFormat('d MMM yyyy').format(response.lastUpdated)}',
+        requestId,
+      );
+    } on DioException catch (error) {
+      debugPrint('Failed to fetch mess menu last-updated date: $error');
+      _setLastUpdatedText('Last updated unavailable', requestId);
+    } on FormatException catch (error) {
+      debugPrint('Invalid mess menu last-updated response: $error');
+      _setLastUpdatedText('Last updated unavailable', requestId);
+    } on ArgumentError catch (error) {
+      debugPrint('Invalid hostel for mess menu last-updated request: $error');
+      _setLastUpdatedText('Last updated unavailable', requestId);
+    }
   }
 
   String _mealString(List<Hostel> hostels) {
@@ -289,15 +383,10 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
     }
     if (firstBuild) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         final bloc = BlocProvider.of(context)!.bloc;
 
-        // Get user's hostel from profile if available
-        final userHostel = bloc.currSession?.profile?.hostel;
-        if (userHostel != null && userHostel.isNotEmpty) {
-          setState(() {
-            _selectedHostel = userHostel.replaceAll('H-', '');
-          });
-        }
+        unawaited(_restoreMessMenuHostel(bloc.currSession?.profile?.hostel));
 
         _hostelErrorSub = bloc.hostelNetworkError.listen((failed) {
           if (!mounted) return;
@@ -618,6 +707,7 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
         Responsive(context, bottomPadding: main_app.systemBottomPadding);
     String tempSelectedDay = _selectedDay;
     String tempSelectedHostel = _selectedHostel;
+    bool hostelSelected = false;
     showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -817,6 +907,7 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
                                           onTap: () {
                                             setModalState(() {
                                               tempSelectedHostel = h.shortName!;
+                                              hostelSelected = true;
                                             });
                                           },
                                           child: Row(
@@ -907,8 +998,19 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
                               Navigator.pop(context);
                               setState(() {
                                 _selectedDay = tempSelectedDay;
-                                _selectedHostel = tempSelectedHostel;
+                                if (hostelSelected) {
+                                  _selectedHostel = tempSelectedHostel;
+                                  _hasAppliedHostel = true;
+                                }
                               });
+                              if (hostelSelected) {
+                                unawaited(
+                                  _saveMessMenuHostel(tempSelectedHostel),
+                                );
+                                unawaited(
+                                  _loadMessMenuLastUpdated(tempSelectedHostel),
+                                );
+                              }
                             },
                             child: Container(
                               height: responsive.h(60),
@@ -1847,7 +1949,7 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            mealTime[selectedMeal],
+                            _lastUpdatedText,
                             style: TextStyle(
                               color: myConstants.instiappWhite,
                               fontSize: responsive.sp(14),

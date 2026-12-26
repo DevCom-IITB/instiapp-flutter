@@ -23,6 +23,7 @@ import 'package:InstiApp/src/routes/blogpage.dart';
 import 'package:InstiApp/src/routes/researchblogpage.dart'; // new
 import 'package:InstiApp/src/routes/userpage.dart';
 import 'package:InstiApp/src/utils/app_brightness.dart';
+import 'package:InstiApp/src/utils/calendar_widget_sync.dart';
 import 'package:InstiApp/src/utils/notif_settings.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:InstiApp/firebase_options.dart';
@@ -152,6 +153,7 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final AppLinks _appLinks = AppLinks();
   late StreamSubscription _appLinksSub;
   final ThemeData theme = ThemeData();
+  late final CalendarWidgetSync _calendarWidgetSync;
 
   void setTheme(VoidCallback a) {
     setState(a);
@@ -165,10 +167,12 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
 
     WidgetsBinding.instance.addObserver(this);
+    _calendarWidgetSync = CalendarWidgetSync(widget.bloc)..start();
   }
 
   @override
   void dispose() async {
+    _calendarWidgetSync.dispose();
     _appLinksSub.cancel();
     WidgetsBinding.instance.removeObserver(this);
     disposeNotification();
@@ -177,6 +181,9 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_calendarWidgetSync.refresh());
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       widget.bloc.saveToCache();

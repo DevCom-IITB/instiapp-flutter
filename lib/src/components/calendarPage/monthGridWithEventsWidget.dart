@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
-import 'package:date_format/date_format.dart';
 import '../../api/response/calendar_feed_response.dart';
 import '../../api/model/calendar_item.dart';
 import '../../blocs/new_calendar_bloc.dart';
@@ -32,32 +31,11 @@ class _MonthGridWithEventsWidgetState extends State<MonthGridWithEventsWidget> {
     final bloc = context.findAncestorWidgetOfExactType<BlocProvider>()?.bloc;
     if (bloc == null) return null;
 
-    var sessionHeader = bloc.getSessionIdHeader();
-    if (sessionHeader.isEmpty) {
-      try {
-        await bloc.session
-            .firstWhere((session) => session?.sessionid?.isNotEmpty == true)
-            .timeout(const Duration(seconds: 5));
-      } catch (_) {}
-      sessionHeader = bloc.getSessionIdHeader();
-    }
-
-    if (sessionHeader.isEmpty) {
-      return CalendarFeedResponse(items: []);
-    }
-
     final start = DateTime(currentDate.year, currentDate.month, 1);
     final end = DateTime(currentDate.year, currentDate.month + 1, 1);
-    final isoFormat = [yyyy, '-', mm, '-', dd];
 
     try {
-      final response = await bloc.getCalendarFeedCombined(
-        sessionHeader,
-        formatDate(start, isoFormat),
-        formatDate(end, isoFormat),
-        'Asia/Kolkata',
-      );
-      return response;
+      return await bloc.loadCalendarRange(start, end);
     } catch (e) {
       debugPrint('Error fetching events for month: $e');
       return CalendarFeedResponse(items: []);

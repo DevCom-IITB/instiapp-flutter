@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingBottom="2dp"
-    android:textColor="#FF1B3252"
-    android:textSize="12sp"
+    android:textColor="@color/mess_widget_text_menu"
+    android:fontFamily="sans-serif-medium"
+    android:textSize="14sp"
     android:lineSpacingExtra="2dp" />

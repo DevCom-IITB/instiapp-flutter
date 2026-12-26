@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/calendar_widget_today_background"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="8dp">
+    <LinearLayout
+        android:id="@+id/calendar_today_header"
+        android:layout_width="60dp"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="5dp">
+        <TextView
+            android:id="@+id/calendar_today_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:textColor="@color/calendar_widget_blue"
+            android:textSize="48sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/calendar_today_weekday"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:textColor="@color/calendar_widget_blue"
+            android:textSize="16sp" />
+    </LinearLayout>
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="9dp"
+        android:layout_weight="1">
+        <ListView
+            android:id="@+id/calendar_events"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="@dimen/calendar_widget_event_gap"
+            android:paddingEnd="9dp"
+            android:scrollbarSize="5dp"
+            android:scrollbarStyle="insideOverlay"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/calendar_status"
+            style="@style/CalendarWidget.Status"
+            android:text="@string/calendar_widget_open" />
+    </FrameLayout>
+</LinearLayout>
