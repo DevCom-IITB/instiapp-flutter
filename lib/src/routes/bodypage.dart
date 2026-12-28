@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/api/model/body.dart';
 import 'package:InstiApp/src/api/model/event.dart';
@@ -28,11 +29,13 @@ class BodyPage extends StatefulWidget {
   final Body? initialBody;
   final Future<Body>? bodyFuture;
   final String? heroTag;
+  final Body? cachedBody;
 
-  BodyPage({this.bodyFuture, this.initialBody, this.heroTag});
+  BodyPage({this.bodyFuture, this.initialBody, this.heroTag, this.cachedBody});
 
   static void navigateWith(BuildContext context, InstiAppBloc bloc,
       {Body? body, Role? role}) {
+    final id = (role?.roleBodyDetails ?? body)?.bodyID ?? "";
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -41,8 +44,8 @@ class BodyPage extends StatefulWidget {
         ),
         builder: (context) => BodyPage(
           initialBody: role?.roleBodyDetails ?? body,
-          bodyFuture:
-              bloc.getBody((role?.roleBodyDetails ?? body)?.bodyID ?? ""),
+          cachedBody: bloc.exploreBloc.getCachedBody(id),
+          bodyFuture: bloc.exploreBloc.fetchBody(id),
           heroTag: role?.roleID ?? body?.bodyID,
         ),
       ),
@@ -164,6 +167,14 @@ class _BodyPageState extends State<BodyPage> {
     );
   }
 
+  void _showBody(Body b) {
+    b.bodyDescription = markdown.markdownToHtml(
+        b.bodyDescription?.split('\n').map((s) => s.trimRight()).join('\n') ??
+            "",
+        blockSyntaxes: [markdown.TableSyntax()]);
+    setState(() => body = b);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -172,24 +183,10 @@ class _BodyPageState extends State<BodyPage> {
       statusBarIconBrightness: Brightness.light, // white icons
     ));
     body = widget.initialBody;
+    if (widget.cachedBody != null) _showBody(widget.cachedBody!); // saved copy
     widget.bodyFuture?.then((b) {
-      var tableParse = markdown.TableSyntax();
-      b.bodyDescription = markdown.markdownToHtml(
-          b.bodyDescription
-                  ?.split('\n')
-                  .map((s) => s.trimRight())
-                  .toList()
-                  .join('\n') ??
-              "",
-          blockSyntaxes: [tableParse]);
-      if (this.mounted) {
-        setState(() {
-          body = b;
-        });
-      } else {
-        body = b;
-      }
-    });
+      if (mounted) _showBody(b); // fresh copy
+    }).catchError((_) {}); // offline: keep the saved copy
   }
 
   @override
@@ -331,7 +328,7 @@ class _BodyPageState extends State<BodyPage> {
                                         //borderRadius: BorderRadius.circular(40),
                                         image: body?.bodyImageURL != null
                                             ? DecorationImage(
-                                                image: NetworkImage(
+                                                image: CachedNetworkImageProvider(
                                                     body!.bodyImageURL!),
                                                 // AssetImage(
                                                 //     'assets/explore/symphony.png'),
@@ -454,7 +451,7 @@ class _BodyPageState extends State<BodyPage> {
                                                 backgroundImage: body
                                                             ?.bodyImageURL !=
                                                         null
-                                                    ? NetworkImage(
+                                                    ? CachedNetworkImageProvider(
                                                         body!.bodyImageURL!)
                                                     : const AssetImage(
                                                             'assets/profilepage/default_profile.png')
@@ -551,7 +548,7 @@ class _BodyPageState extends State<BodyPage> {
                                                                       null &&
                                                                   imageUrl
                                                                       .isNotEmpty
-                                                              ? NetworkImage(
+                                                              ? CachedNetworkImageProvider(
                                                                   imageUrl)
                                                               : const AssetImage(
                                                                       'assets/explore_new/images/org.png')

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:InstiApp/constants.dart';
 import 'package:InstiApp/src/api/model/body.dart';
@@ -17,6 +18,7 @@ import 'package:InstiApp/src/shimmers/header_title.dart';
 
 class ExploreClubPage extends StatefulWidget {
   final Future<Body> Function()? loadBody;
+  final Body? cachedBody;
   final String? heroTag;
   final VoidCallback onBack;
 
@@ -64,6 +66,7 @@ class ExploreClubPage extends StatefulWidget {
 
   ExploreClubPage({
     this.loadBody,
+    this.cachedBody,
     this.heroTag,
     required this.onBack,
     this.headerTitle,
@@ -114,40 +117,36 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
     _loadBody();
   }
 
+  void _showBody(Body b) {
+    Childrens = b.bodyChildren ?? [];
+    Childrens.sort((a, b) =>
+        (b.bodyFollowersCount ?? 0).compareTo(a.bodyFollowersCount ?? 0));
+
+    b.bodyDescription = markdown.markdownToHtml(
+        b.bodyDescription?.split('\n').map((s) => s.trimRight()).join('\n') ??
+            "",
+        blockSyntaxes: [markdown.TableSyntax()]);
+
+    setState(() {
+      body = b;
+      _isLoading = false;
+    });
+  }
+
   Future<void> _loadBody() async {
     if (widget.loadBody == null) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    final saved = widget.cachedBody;
+    if (saved != null) {
+      print("SHOWING ${saved.bodyName} FROM NOTEBOOK");
+      _showBody(saved); // instant
+    }
 
     try {
-      final b = await widget.loadBody!();
-      if (!mounted) return;
-
-      Childrens = b.bodyChildren ?? [];
-      Childrens.sort((a, b) =>
-          (b.bodyFollowersCount ?? 0).compareTo(a.bodyFollowersCount ?? 0));
-
-      var tableParse = markdown.TableSyntax();
-      b.bodyDescription = markdown.markdownToHtml(
-          b.bodyDescription
-                  ?.split('\n')
-                  .map((s) => s.trimRight())
-                  .toList()
-                  .join('\n') ??
-              "",
-          blockSyntaxes: [tableParse]);
-
-      setState(() {
-        body = b;
-        _isLoading = false;
-      });
+      final fresh = await widget.loadBody!(); // ask the server
+      if (mounted) _showBody(fresh); // replace with the latest
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -512,11 +511,10 @@ class _ExploreClubPageState extends State<ExploreClubPage> {
                   borderRadius: BorderRadius.circular(16),
                   child:
                       body.bodyImageURL != null && body.bodyImageURL!.isNotEmpty
-                          ? Image.network(
-                              body.bodyImageURL!,
+                          ? CachedNetworkImage(
+                              imageUrl: body.bodyImageURL!,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(
+                              errorWidget: (context, url, error) => Container(
                                 width: Responsive.width(56, context),
                                 height: Responsive.height(56, context),
                                 decoration: BoxDecoration(

@@ -313,10 +313,7 @@ class InstiAppBloc {
   }
 
   Future<void> markPopupNotificationRead(int popupId) {
-    return client.markPopupAsRead(
-      getSessionIdHeader(),
-      popupId
-    );
+    return client.markPopupAsRead(getSessionIdHeader(), popupId);
   }
 
   // Event bloc
@@ -481,6 +478,7 @@ class InstiAppBloc {
       b.bodyUserFollows = !b.bodyUserFollows!;
       b.bodyFollowersCount =
           b.bodyFollowersCount! + (b.bodyUserFollows! ? 1 : -1);
+      exploreBloc.updateCachedFollow(b); // ← add this
     } catch (ex) {
       // print(ex);
     }
@@ -1056,6 +1054,7 @@ class InstiAppBloc {
   Future<void> logout() async {
     await client.logout(getSessionIdHeader());
     updateSession(null);
+    await exploreBloc.clearCache();
     _notificationsSubject.add(UnmodifiableListView([]));
     _cachedResobinFeed = null;
     calendarPreferences = null;

@@ -29,7 +29,45 @@ class ExploreBloc {
   List<Body> allBodies = <Body>[];
   ExploreResponse? currExploreResponse;
 
+  final Map<String, String> _bodyCache = {};
+
   ExploreBloc(this.bloc);
+
+  Body? getCachedBody(String id) {
+    final raw = _bodyCache[id];
+    if (raw == null) {
+      return null;
+    }
+    return Body.fromJson(json.decode(raw));
+  }
+
+  Future<Body> fetchBody(String id) async {
+    final body = await bloc.client.getBody(bloc.getSessionIdHeader(), id);
+    _bodyCache[id] = json.encode(body.toJson());
+
+    print("SAVED ${body.bodyName} . NOTEBOOK HAS ${_bodyCache.length} bodies");
+
+    return body;
+  }
+
+  Future<void> clearCache() async {
+    _bodyCache.clear();
+    allBodies = [];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(storageID);
+    await prefs.remove("explore_bodies");
+  }
+
+  void updateCachedFollow(Body b) {
+    final cached = getCachedBody(b.bodyID ?? "");
+    if (cached == null) return;
+
+    cached.bodyUserFollows = b.bodyUserFollows;
+    cached.bodyFollowersCount = b.bodyFollowersCount;
+    _bodyCache[b.bodyID!] = json.encode(cached.toJson());
+
+    print("FOLLOW UPDATED ${cached.bodyName}: ${cached.bodyUserFollows}");
+  }
 
   _push(ExploreResponse resp) {
     currExploreResponse = resp;
@@ -42,6 +80,7 @@ class ExploreBloc {
       prefs.setString(
           storageID, json.encode(allBodies.map((e) => e.toJson()).toList()));
     }
+    prefs.setString("explore_bodies", json.encode(_bodyCache));
   }
 
   Future restoreFromCache({SharedPreferences? sharedPrefs}) async {
@@ -49,11 +88,17 @@ class ExploreBloc {
     if (prefs.getKeys().contains(storageID)) {
       var x = prefs.getString(storageID);
       if (x != null) {
-        allBodies = json.decode(x).map((e) => Body.fromJson(e)).toList().cast<Body>();
+        allBodies =
+            json.decode(x).map((e) => Body.fromJson(e)).toList().cast<Body>();
         _push(ExploreResponse(bodies: allBodies));
       }
     }
     _bodiesSubject.add(UnmodifiableListView(allBodies));
+
+    final saved = prefs.getString("explore_bodies");
+    if (saved != null) {
+      _bodyCache.addAll(Map<String, String>.from(json.decode(saved)));
+    }
   }
 
   Future refresh() async {

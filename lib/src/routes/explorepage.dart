@@ -361,7 +361,8 @@ class _ExplorePageState extends State<ExplorePage> {
           //   ),
           if (bodyID != "")
             ExploreClubPage(
-              loadBody: () => bloc.getBody(bodyID),
+              cachedBody: bloc.exploreBloc.getCachedBody(bodyID),
+              loadBody: () => bloc.exploreBloc.fetchBody(bodyID),
               heroTag: bodyID,
               headerTitle: _resolveTitleFromBodyId(bodyID),
               headerDescription: null,
