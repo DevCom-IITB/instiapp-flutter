@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="calendar_widget_blue">#2C69DC</color>
+    <dimen name="calendar_widget_event_gap">8dp</dimen>
+    <string name="calendar_widget_today_name">InstiApp Today</string>
+    <string name="calendar_widget_week_name">InstiApp Calendar</string>
+    <string name="calendar_widget_open">Open app to sync</string>
+    <string name="calendar_widget_syncing">Syncing today…</string>
+    <string name="calendar_widget_syncing_week">Syncing calendar…</string>
+    <string name="calendar_widget_no_events_today">No events today</string>
+    <string name="calendar_widget_no_events">No events</string>
+    <string name="calendar_widget_selected">, selected</string>
+    <plurals name="calendar_widget_events">
+        <item quantity="one">%d Event</item>
+        <item quantity="other">%d Events</item>
+    </plurals>
+    <style name="CalendarWidget" />
+    <style name="CalendarWidget.WeekCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:clipChildren">false</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="CalendarWidget.Weekday">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">21dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">#A8A8A8</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="CalendarWidget.Date">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">#111111</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="CalendarWidget.Status">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:textColor">#4E5662</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

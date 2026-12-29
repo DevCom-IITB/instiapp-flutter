@@ -86,13 +86,19 @@ public class MessMenuRemoteViewsFactory implements RemoteViewsService.RemoteView
 
         if (raw == null || raw.trim().isEmpty()) return;
 
-        // Menu items are separated by " • " — split and trim each one
+        StringBuilder menuText = new StringBuilder();
         String[] parts = raw.split("•");
         for (String part : parts) {
             String item = part.trim();
             if (!item.isEmpty()) {
-                menuItems.add("• " + item);
+                if (menuText.length() > 0) {
+                    menuText.append(" • ");
+                }
+                menuText.append(item);
             }
+        }
+        if (menuText.length() > 0) {
+            menuItems.add(menuText.toString());
         }
     }
 }

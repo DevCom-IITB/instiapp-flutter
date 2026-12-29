@@ -10,6 +10,7 @@ import 'package:InstiApp/src/api/model/communityPost.dart';
 import 'package:InstiApp/src/api/model/event.dart';
 import 'package:InstiApp/src/api/model/lostandfoundPost.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
+import 'package:InstiApp/src/api/model/mess_menu_last_updated.dart';
 import 'package:InstiApp/src/api/model/notification.dart';
 import 'package:InstiApp/src/api/model/post.dart';
 import 'package:InstiApp/src/api/model/user.dart';
@@ -36,12 +37,16 @@ part 'apiclient.g.dart';
 // @rt.RestApi(baseUrl: "http://10.195.160.117/api")
 // @rt.RestApi(baseUrl: "https://035b-2401-4900-aa02-ddb0-5df9-3d94-6b84-937f.ngrok-free.app/api")
 @rt.RestApi(baseUrl: "https://gymkhana.iitb.ac.in/instiapp/api")
-
 abstract class InstiAppApi {
   factory InstiAppApi(Dio dio, {String baseUrl}) = _InstiAppApi;
 
   @rt.GET("/mess")
   Future<List<Hostel>> getHostelMess();
+
+  @rt.GET("/menu-last-updated/{hostel}")
+  Future<MessMenuLastUpdated> getMessMenuLastUpdated(
+    @rt.Path("hostel") String hostel,
+  );
 
   @rt.GET("/popup-notification/")
   Future<List<PopupNotificationResponse>> getPopupNotifications(

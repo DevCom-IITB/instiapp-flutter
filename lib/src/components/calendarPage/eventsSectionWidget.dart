@@ -1,7 +1,6 @@
 // contains date, and events on that day
 
 import 'package:InstiApp/src/bloc_provider.dart';
-import 'package:date_format/date_format.dart';
 import 'package:flutter/material.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
 import '../../api/response/calendar_feed_response.dart';
@@ -16,30 +15,8 @@ Future<CalendarFeedResponse?> fetchCalendarEvents(
   final bloc = context.findAncestorWidgetOfExactType<BlocProvider>()?.bloc;
   if (bloc == null) return null;
 
-  var sessionHeader = bloc.getSessionIdHeader();
-  if (sessionHeader.isEmpty) {
-    try {
-      await bloc.session
-          .firstWhere((session) => session?.sessionid?.isNotEmpty == true)
-          .timeout(const Duration(seconds: 5));
-    } catch (_) {}
-    sessionHeader = bloc.getSessionIdHeader();
-  }
-
-  if (sessionHeader.isEmpty) {
-    return CalendarFeedResponse(items: []);
-  }
-
-  final isoFormat = [yyyy, '-', mm, '-', dd];
-
   try {
-    final response = await bloc.getCalendarFeedCombined(
-      sessionHeader,
-      formatDate(start, isoFormat),
-      formatDate(end, isoFormat),
-      'Asia/Kolkata',
-    );
-    return response;
+    return await bloc.loadCalendarRange(start, end);
   } catch (e) {
     debugPrint('Error fetching events for date: $e');
     return CalendarFeedResponse(items: []);
@@ -81,7 +58,7 @@ class _EventsSectionWidgetState extends State<EventsSectionWidget> {
     final day = widget.day;
     return fetchCalendarEvents(
       context,
-      day,
+      DateTime(day.year, day.month, day.day),
       DateTime(day.year, day.month, day.day + 1),
     );
   }

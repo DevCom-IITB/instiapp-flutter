@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mess_widget_text_button">#CC0F1620</color>
+    <color name="mess_widget_text_accent">#306FDC</color>
+    <color name="mess_widget_text_hostel">#7E8287</color>
+    <color name="mess_widget_text_menu">#1B3252</color>
+    <color name="mess_widget_text_footer">#FFFFFF</color>
+</resources>

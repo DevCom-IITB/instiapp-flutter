@@ -81,6 +81,7 @@ public class HostelMessMenu {
          * This could have been done in a much simpler way with Java 8 :(
          * Don't try to fix this */
         final List<MessMenu> sortedMenus = new ArrayList<>();
+        if (messMenus == null) return sortedMenus;
         final Calendar calendar = Calendar.getInstance(Locale.UK);
         int today = calendar.get(Calendar.DAY_OF_WEEK) - 2;
         if (today == -1) {
@@ -91,7 +92,7 @@ public class HostelMessMenu {
         for (int i = 0; i < 7; i++) {
             final int day = (today + i) % 7 + 1;
             for (MessMenu menu : messMenus) {
-                if (menu.getDay() == day) {
+                if (menu != null && menu.getDay() == day) {
                     sortedMenus.add(menu);
                 }
             }

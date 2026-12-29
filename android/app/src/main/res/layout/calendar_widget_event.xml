@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="61dp"
+    android:background="@drawable/calendar_widget_event_background"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="13dp"
+    android:paddingEnd="10dp">
+    <TextView
+        android:id="@+id/calendar_event_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:textFontWeight="600"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:textColor="#111111"
+        android:textSize="16sp" />
+    <TextView
+        android:id="@+id/calendar_event_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:singleLine="true"
+        android:textColor="#111111"
+        android:textSize="12sp" />
+</LinearLayout>
