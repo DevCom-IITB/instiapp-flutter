@@ -180,6 +180,23 @@ class CalendarItem {
     debugPrint(
         '[CalendarItem Color Debug] "$title" | color: $color | colorHint: $colorHint | source: $source | subsource: $subsource | rawColor: $rawColor');
 
+    final isShared = source?.trim().toLowerCase() == 'shared' ||
+        uid.startsWith('shared:') ||
+        calendarColors.containsKey(sub);
+    final isHoliday = sub?.contains('holiday') == true ||
+        raw == '#b7dd8a' ||
+        raw == 'b7dd8a';
+    if (all_day && (isShared || isHoliday)) {
+      return PillStyle(
+        backgroundColor: const Color(0xFFEFEFEF),
+        dotColor: parseColor(rawColor) ??
+            parseColor(colorHint) ??
+            parseColor(calendarColors[sub]) ??
+            (isHoliday ? const Color(0xFFB7DD8A) : const Color(0xFFFFA159)),
+        textColor: const Color(0xFF0F1620),
+      );
+    }
+
     // Holidays (green): Grey pill (#EFEFEF) + Green dot (#35BA61)
     if (raw == 'green' ||
         raw == '#35ba61' ||
