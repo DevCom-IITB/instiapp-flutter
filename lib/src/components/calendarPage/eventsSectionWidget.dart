@@ -69,7 +69,12 @@ class _EventsSectionWidgetState extends State<EventsSectionWidget> {
       future: _eventsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return Padding(
+            padding: EdgeInsets.only(
+              top: Responsive.height(widget.topMargin, context),
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
         }
         if (snapshot.hasError || !snapshot.hasData) {
           return const Center(child: Text('Error loading events'));
