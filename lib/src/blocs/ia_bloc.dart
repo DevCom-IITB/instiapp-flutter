@@ -247,11 +247,30 @@ class InstiAppBloc {
 
   // Mess bloc
   static const _hostelCacheKey = 'cached_hostel_mess';
+  static const _messMenuWidgetChannel =
+      MethodChannel('instiapp/mess_menu_widget');
 
   Future<void> _saveHostelsToCache(List<Hostel> hostels) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonList = hostels.map((h) => h.toJson()).toList();
-    prefs.setString(_hostelCacheKey, jsonEncode(jsonList));
+    final menus = jsonEncode(jsonList);
+    await prefs.setString(_hostelCacheKey, menus);
+    await _publishWidgetMenus(menus, fromCache: false);
+  }
+
+  Future<void> _publishWidgetMenus(String menus,
+      {required bool fromCache}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _messMenuWidgetChannel.invokeMethod<void>(
+        'publishMenus',
+        {'menus': menus, 'fromCache': fromCache},
+      );
+    } on PlatformException catch (error) {
+      debugPrint('Failed to publish mess-menu widget data: $error');
+    } on MissingPluginException catch (error) {
+      debugPrint('Mess-menu widget sync is unavailable: $error');
+    }
   }
 
   List<Hostel> _readCachedHostels(SharedPreferences prefs, String key) {
@@ -275,6 +294,7 @@ class InstiAppBloc {
       cached.sort((a, b) => a.compareTo(b));
       _hostels = cached;
       _hostelsSubject.add(UnmodifiableListView(_hostels));
+      await _publishWidgetMenus(jsonEncode(cached), fromCache: true);
     }
 
     // 2. Try network fetch

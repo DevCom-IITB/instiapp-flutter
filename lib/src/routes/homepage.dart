@@ -154,9 +154,7 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
       _selectedHostel = savedSelection ??
           (profileSelection?.isNotEmpty == true ? profileSelection! : '1');
     });
-    if (savedSelection != null) {
-      unawaited(_syncMessMenuWidgetHostel(savedSelection));
-    }
+    unawaited(_syncMessMenuWidgetHostel(_selectedHostel));
     unawaited(_loadMessMenuLastUpdated(_selectedHostel));
   }
 
