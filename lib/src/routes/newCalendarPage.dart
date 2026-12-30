@@ -39,6 +39,14 @@ class _CalendarPageState extends State<CalendarPage>
 
   void _onTodayTap() {
     _calendarCubit.resetToToday();
+    if (_listController.hasClients) {
+      // The list anchors the selected date at offset zero.
+      _listController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
     if (_weekPageController.hasClients) {
       _weekPageController.animateToPage(
         10000,
@@ -99,7 +107,7 @@ class _CalendarPageState extends State<CalendarPage>
   // Maximum height the new widget can expand to
   double get _maxHeight => Responsive.width(340, context);
   // Initial height of the Week View widget
-  double get _weekViewHeight => Responsive.width(80, context);
+  double get _weekViewHeight => Responsive.width(70, context);
   @override
   void initState() {
     super.initState();
@@ -182,7 +190,6 @@ class _CalendarPageState extends State<CalendarPage>
               body: Stack(children: [
                 Container(
                     child: Column(
-                  spacing: Responsive.width(20, context),
                   children: [
                     Container(
                       padding: EdgeInsets.symmetric(
@@ -335,12 +342,13 @@ class _CalendarPageState extends State<CalendarPage>
                             ),
                           ])),
                     ),
+                    SizedBox(height: Responsive.width(20, context)),
                     Container(
                       width: double.infinity,
-                      padding: _selectedView == 'list'
-                          ? EdgeInsets.zero
-                          : EdgeInsets.only(
-                              bottom: Responsive.height(12, context)),
+                      padding: _selectedView == 'month'
+                          ? EdgeInsets.only(
+                              bottom: Responsive.height(12, context))
+                          : EdgeInsets.zero,
                       decoration: BoxDecoration(
                         border: (_selectedView != 'list')
                             ? Border(
@@ -702,7 +710,10 @@ class _CalendarPageState extends State<CalendarPage>
                                                     _handleDragUpdate,
                                                 onVerticalDragEnd:
                                                     _handleDragEnd,
-                                                child: DragHandleWidget()),
+                                                child: DragHandleWidget(
+                                                  isDayView:
+                                                      _selectedView == 'day',
+                                                )),
                                         ],
                                       ),
                                     ],
@@ -729,6 +740,7 @@ class _CalendarPageState extends State<CalendarPage>
                             key: ValueKey(
                                 '${calendarCubit.selectedDate}_$_filterVersion'),
                             day: calendarCubit.selectedDate,
+                            topMargin: 16,
                           ),
                         ),
                       ),
@@ -742,18 +754,22 @@ class _CalendarPageState extends State<CalendarPage>
 }
 
 class DragHandleWidget extends StatelessWidget {
+  final bool isDayView;
+
+  const DragHandleWidget({required this.isDayView});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       color: Colors.transparent, // Makes the entire width interactive
       padding: EdgeInsets.symmetric(
-        vertical: Responsive.height(14, context),
+        vertical: Responsive.height(isDayView ? 11 : 14, context),
       ),
       child: Center(
         child: Container(
           width: Responsive.width(60, context),
-          height: Responsive.height(8, context),
+          height: Responsive.height(isDayView ? 5 : 8, context),
           decoration: ShapeDecoration(
             color: const Color(0xFFD2D5DA),
             shape: RoundedRectangleBorder(
