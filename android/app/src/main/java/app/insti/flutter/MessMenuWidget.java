@@ -3,6 +3,7 @@ package app.insti.flutter;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -11,6 +12,8 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.TextAppearanceSpan;
@@ -22,10 +25,13 @@ import android.widget.RemoteViews;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 
-import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -49,9 +55,8 @@ public class MessMenuWidget extends AppWidgetProvider {
     private static final String WIDGET_PREFS_NAME = "app.insti.flutter.MessMenuWidget";
     private static final String SELECTED_HOSTEL_PREF_KEY = "selected_hostel";
     private static final String HOSTEL_MENU_PREFIX = "hostel_menu_";
-    private static final String LAST_UPDATED_PREFIX = "last_updated_";
-    private static final String LAST_UPDATED_API_BASE_URL =
-            "http://10.195.160.175:5005/api/";
+    private static final String LAST_UPDATED_TIMESTAMP_PREFIX = "last_updated_timestamp_";
+    private static final String LAST_UPDATED_UNAVAILABLE = "Last updated unavailable";
 
     // Action sent by the meal buttons via BroadcastReceiver
     public static final String ACTION_MEAL_OVERRIDE = "app.insti.flutter.ACTION_MEAL_OVERRIDE";
@@ -67,7 +72,11 @@ public class MessMenuWidget extends AppWidgetProvider {
     private static final Gson GSON = new Gson();
     // Widget callbacks and Retrofit's Android callbacks run on the main thread.
     private static final Map<Integer, String> pendingMeals = new LinkedHashMap<>();
+    private static final List<BroadcastReceiver.PendingResult> pendingBroadcasts = new ArrayList<>();
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static RetrofitInterface menuApi;
     private static boolean refreshInProgress;
+    private static int appMenuVersion;
 
     // -----------------------------------------------------------------------
     // Core update — called on normal refresh AND after a meal override
@@ -79,24 +88,31 @@ public class MessMenuWidget extends AppWidgetProvider {
                                        String overrideMeal) {
 
         String hostel = loadSelectedHostel(context, appWidgetId);
-        if (overrideMeal != null) {
-            HostelMessMenu cachedMenu = readCachedMenu(widgetPrefs(context), hostel);
-            if (cachedMenu != null) {
-                // A refresh already underway should retain the user's latest selection.
-                if (pendingMeals.containsKey(appWidgetId)) {
-                    pendingMeals.put(appWidgetId, overrideMeal);
-                }
-                renderWidget(context, appWidgetManager, appWidgetId, overrideMeal, cachedMenu, hostel);
-                return;
-            }
-        }
-
+        HostelMessMenu cachedMenu = readCachedMenu(widgetPrefs(context), hostel);
         if (overrideMeal != null || !pendingMeals.containsKey(appWidgetId)) {
             pendingMeals.put(appWidgetId, overrideMeal);
+        }
+        renderWidget(context, appWidgetManager, appWidgetId, pendingMeals.get(appWidgetId),
+                cachedMenu, hostel, R.string.mess_widget_loading);
+        if (overrideMeal != null && cachedMenu != null) {
+            // Keep the latest tap only if a background refresh will redraw this widget.
+            if (!refreshInProgress) pendingMeals.remove(appWidgetId);
+            return;
         }
         if (refreshInProgress) return;
         refreshInProgress = true;
         refreshMenus(context.getApplicationContext(), appWidgetManager);
+    }
+
+    static boolean isRefreshing() {
+        return refreshInProgress;
+    }
+
+    static void holdBroadcast(BroadcastReceiver.PendingResult result) {
+        pendingBroadcasts.add(result);
+        mainHandler.postDelayed(() -> {
+            if (pendingBroadcasts.remove(result)) result.finish();
+        }, 8000);
     }
 
     private static RemoteViews createFrame(Context context, Bundle options) {
@@ -108,47 +124,57 @@ public class MessMenuWidget extends AppWidgetProvider {
     }
 
     private static void refreshMenus(Context context, AppWidgetManager appWidgetManager) {
+        final int menuVersionAtStart = appMenuVersion;
         try {
-            RetrofitInterface retrofit = new ServiceGenerator(context).getRetrofitInterface();
-            retrofit.getInstituteMessMenu(1).enqueue(new Callback<List<HostelMessMenu>>() {
+            if (menuApi == null) menuApi = new ServiceGenerator(context).getRetrofitInterface();
+            RetrofitInterface retrofit = menuApi;
+            retrofit.getInstituteMessMenu().enqueue(new Callback<List<HostelMessMenu>>() {
 
                 @Override
                 public void onResponse(Call<List<HostelMessMenu>> call,
                                        Response<List<HostelMessMenu>> response) {
-                    Map<Integer, String> updates = new LinkedHashMap<>(pendingMeals);
-                    clearPendingRefresh();
                     if (!response.isSuccessful() || response.body() == null) {
                         Log.e("MessMenuWidget", "Mess menu response unavailable: HTTP " + response.code());
+                        finishRefresh(context, appWidgetManager, null);
                         return;
                     }
 
-                    SharedPreferences preferences = widgetPrefs(context);
-                    cacheMenus(preferences, response.body());
-                    for (Map.Entry<Integer, String> update : updates.entrySet()) {
-                        int widgetId = update.getKey();
-                        if (appWidgetManager.getAppWidgetInfo(widgetId) == null) continue;
-                        String hostel = loadSelectedHostel(context, widgetId);
-                        HostelMessMenu menu = readCachedMenu(preferences, hostel);
-                        renderWidget(context, appWidgetManager, widgetId, update.getValue(), menu, hostel);
-                        loadLastUpdated(context, appWidgetManager, widgetId, hostel, retrofit);
-                    }
+                    cacheMenus(widgetPrefs(context), response.body(), menuVersionAtStart != appMenuVersion);
+                    finishRefresh(context, appWidgetManager, retrofit);
                 }
 
                 @Override
                 public void onFailure(Call<List<HostelMessMenu>> call, Throwable error) {
-                    clearPendingRefresh();
                     Log.e("MessMenuWidget", "Mess menu request failed", error);
+                    finishRefresh(context, appWidgetManager, null);
                 }
             });
         } catch (RuntimeException error) {
-            clearPendingRefresh();
             Log.e("MessMenuWidget", "Could not start the mess menu request", error);
+            finishRefresh(context, appWidgetManager, null);
         }
     }
 
-    private static void clearPendingRefresh() {
-        pendingMeals.clear();
-        refreshInProgress = false;
+    private static void finishRefresh(Context context, AppWidgetManager manager,
+                                      RetrofitInterface retrofit) {
+        try {
+            for (Map.Entry<Integer, String> update : pendingMeals.entrySet()) {
+                int widgetId = update.getKey();
+                if (manager.getAppWidgetInfo(widgetId) == null) continue;
+                String hostel = loadSelectedHostel(context, widgetId);
+                HostelMessMenu menu = readCachedMenu(widgetPrefs(context), hostel);
+                renderWidget(context, manager, widgetId, update.getValue(), menu, hostel,
+                        R.string.mess_widget_unavailable);
+                if (retrofit != null) {
+                    loadLastUpdated(context, manager, widgetId, hostel, retrofit);
+                }
+            }
+        } finally {
+            pendingMeals.clear();
+            refreshInProgress = false;
+            for (BroadcastReceiver.PendingResult result : pendingBroadcasts) result.finish();
+            pendingBroadcasts.clear();
+        }
     }
 
     private static void renderWidget(Context context,
@@ -156,20 +182,38 @@ public class MessMenuWidget extends AppWidgetProvider {
                                      int appWidgetId,
                                      String overrideMeal,
                                      HostelMessMenu menu,
-                                     String hostel) {
+                                     String hostel,
+                                     int noCacheMessage) {
         RemoteViews views = createFrame(context, appWidgetManager.getAppWidgetOptions(appWidgetId));
         attachMealButtonIntents(context, appWidgetId, views);
         views.setTextViewText(R.id.header_title, formatHostelTitle(hostel));
-        views.setTextViewText(R.id.last_updated_text_view, widgetPrefs(context).getString(
-                LAST_UPDATED_PREFIX + hostelKey(hostel), "Last updated unavailable"));
+        String timestamp = widgetPrefs(context).getString(
+                LAST_UPDATED_TIMESTAMP_PREFIX + hostelKey(hostel), null);
+        String lastUpdated = formatLastUpdatedLabel(timestamp);
+        views.setTextViewText(R.id.last_updated_text_view,
+                lastUpdated != null ? lastUpdated : LAST_UPDATED_UNAVAILABLE);
         String currentMenu = displayMessMenu(context, views, menu, overrideMeal);
+        if (currentMenu == null || currentMenu.trim().isEmpty()) {
+            currentMenu = context.getString(menu == null ? noCacheMessage : R.string.mess_widget_no_meal);
+        }
+        String menuText = currentMenu.replaceAll("[•,\\r\\n]+", " • ")
+                .replaceAll("\\s*•\\s*", " • ").trim();
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.meal_list_item);
+            row.setTextViewText(R.id.meal_list_item_text, menuText);
+            views.setRemoteAdapter(R.id.meal_list_view,
+                    new RemoteViews.RemoteCollectionItems.Builder().addItem(0, row).build());
+            appWidgetManager.updateAppWidget(appWidgetId, views);
+            return;
+        }
 
         SharedPreferences prefs = context.getSharedPreferences(
                 MessMenuRemoteViewsFactory.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
                 .putString(
                         MessMenuRemoteViewsFactory.KEY_MENU_PREFIX + appWidgetId,
-                        currentMenu)
+                        menuText)
                 .apply();
 
         Intent serviceIntent = new Intent(context, MessMenuRemoteViewsService.class);
@@ -205,12 +249,14 @@ public class MessMenuWidget extends AppWidgetProvider {
         return hostel.trim().replaceFirst("(?i)^H-?", "").toLowerCase(Locale.ROOT);
     }
 
-    static void cacheMenus(SharedPreferences preferences, List<HostelMessMenu> menus) {
+    private static void cacheMenus(SharedPreferences preferences, List<HostelMessMenu> menus,
+                                   boolean fillMissing) {
         SharedPreferences.Editor editor = preferences.edit();
         for (HostelMessMenu menu : menus) {
             if (menu == null || menu.getShortName() == null || menu.getMessMenus() == null) continue;
             String key = hostelKey(menu.getShortName());
-            if (!key.isEmpty()) editor.putString(HOSTEL_MENU_PREFIX + key, GSON.toJson(menu));
+            if (key.isEmpty() || (fillMissing && readCachedMenu(preferences, key) != null)) continue;
+            editor.putString(HOSTEL_MENU_PREFIX + key, GSON.toJson(menu));
         }
         editor.apply();
     }
@@ -233,8 +279,31 @@ public class MessMenuWidget extends AppWidgetProvider {
         if (syncedHostel != null && !syncedHostel.trim().isEmpty()) {
             return syncedHostel;
         }
-        return MessMenuWidgetWithHostelConfigureActivity
-                .loadTitlePref(context, appWidgetId);
+        // Keep the hostel of widgets placed before the app started syncing the selection.
+        String legacyHostel = widgetPrefs(context).getString("appwidget_" + appWidgetId, "");
+        return legacyHostel.trim().isEmpty() ? "1" : legacyHostel;
+    }
+
+    static void publishMenus(Context context, String json, boolean fromCache) {
+        HostelMessMenu[] menus;
+        try {
+            menus = GSON.fromJson(json, HostelMessMenu[].class);
+        } catch (JsonParseException error) {
+            throw new IllegalArgumentException("Invalid menu data", error);
+        }
+        if (menus == null) throw new IllegalArgumentException("Missing menu data");
+        if (!fromCache) appMenuVersion++;
+        SharedPreferences preferences = widgetPrefs(context);
+        cacheMenus(preferences, Arrays.asList(menus), fromCache);
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        for (int widgetId : manager.getAppWidgetIds(new ComponentName(context, MessMenuWidget.class))) {
+            String hostel = loadSelectedHostel(context, widgetId);
+            HostelMessMenu menu = readCachedMenu(preferences, hostel);
+            if (menu != null) {
+                renderWidget(context, manager, widgetId, pendingMeals.get(widgetId), menu,
+                        hostel, R.string.mess_widget_unavailable);
+            }
+        }
     }
 
     public static void syncSelectedHostel(Context context, String hostel) {
@@ -281,7 +350,7 @@ public class MessMenuWidget extends AppWidgetProvider {
             // Unique request code per meal+widget so PendingIntents are distinct
             int requestCode = appWidgetId * 10 + i;
             PendingIntent pi = PendingIntent.getBroadcast(
-                    context, requestCode, intent, PendingIntent.FLAG_MUTABLE |
+                    context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE |
                     PendingIntent.FLAG_UPDATE_CURRENT);
             views.setOnClickPendingIntent(buttonIds[i], pi);
         }
@@ -338,17 +407,15 @@ public class MessMenuWidget extends AppWidgetProvider {
             Log.e("MessMenuWidget", "Cannot fetch last-updated date without a hostel");
             return;
         }
-        String url = Uri.parse(LAST_UPDATED_API_BASE_URL)
-                .buildUpon()
-                .appendPath("menu-last-updated")
-                .appendPath(formatHostelApiCode(hostel))
-                .build()
-                .toString();
-        retrofitInterface.getMessMenuLastUpdated(url)
+        retrofitInterface.getMessMenuLastUpdated(formatHostelApiCode(hostel))
                 .enqueue(new Callback<MenuLastUpdated>() {
                     @Override
                     public void onResponse(Call<MenuLastUpdated> call,
                                            Response<MenuLastUpdated> response) {
+                        if (response.code() == 404) {
+                            updateLastUpdated(context, appWidgetManager, appWidgetId, hostel, null);
+                            return;
+                        }
                         if (!response.isSuccessful()) {
                             Log.e("MessMenuWidget", "Last-updated request failed: HTTP "
                                     + response.code());
@@ -356,27 +423,9 @@ public class MessMenuWidget extends AppWidgetProvider {
                         }
 
                         MenuLastUpdated result = response.body();
-                        if (result == null || !result.isSuccess()
-                                || result.getLastUpdated() == null) {
-                            Log.e("MessMenuWidget", "Last-updated response was incomplete");
-                            return;
-                        }
-
-                        String label = formatLastUpdatedLabel(result.getLastUpdated());
-                        if (label == null) {
-                            return;
-                        }
-
-                        String key = hostelKey(hostel);
-                        widgetPrefs(context).edit().putString(LAST_UPDATED_PREFIX + key, label).apply();
-                        if (appWidgetManager.getAppWidgetInfo(appWidgetId) == null
-                                || !key.equals(hostelKey(loadSelectedHostel(context, appWidgetId)))) {
-                            return;
-                        }
-                        RemoteViews update = new RemoteViews(
-                                context.getPackageName(), R.layout.mess_menu_widget);
-                        update.setTextViewText(R.id.last_updated_text_view, label);
-                        appWidgetManager.partiallyUpdateAppWidget(appWidgetId, update);
+                        String timestamp = result != null && result.isSuccess()
+                                ? result.getLastUpdated() : null;
+                        updateLastUpdated(context, appWidgetManager, appWidgetId, hostel, timestamp);
                     }
 
                     @Override
@@ -386,20 +435,34 @@ public class MessMenuWidget extends AppWidgetProvider {
                 });
     }
 
-    private static String formatLastUpdatedLabel(String timestamp) {
-                if (timestamp == null || timestamp.length() < 10) {
-                    Log.e("MessMenuWidget", "Invalid last-updated timestamp: " + timestamp);
-                    return null;
-                }
+    private static void updateLastUpdated(Context context, AppWidgetManager manager, int widgetId,
+                                          String hostel, String timestamp) {
+        String label = formatLastUpdatedLabel(timestamp);
+        String key = hostelKey(hostel);
+        widgetPrefs(context).edit()
+                .putString(LAST_UPDATED_TIMESTAMP_PREFIX + key, label != null ? timestamp : null)
+                .apply();
+        if (manager.getAppWidgetInfo(widgetId) == null
+                || !key.equals(hostelKey(loadSelectedHostel(context, widgetId)))) {
+            return;
+        }
+        RemoteViews update = new RemoteViews(context.getPackageName(), R.layout.mess_menu_widget);
+        update.setTextViewText(R.id.last_updated_text_view,
+                label != null ? label : LAST_UPDATED_UNAVAILABLE);
+        manager.partiallyUpdateAppWidget(widgetId, update);
+    }
 
-                try {
-                    String date = LocalDate.parse(timestamp.substring(0, 10))
-                            .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
-                    return "Last updated " + date;
-                } catch (DateTimeParseException error) {
-                    Log.e("MessMenuWidget", "Could not parse last-updated date: " + timestamp, error);
-                    return null;
-                }
+    private static String formatLastUpdatedLabel(String timestamp) {
+        if (timestamp == null) return null;
+        try {
+            String date = OffsetDateTime.parse(timestamp)
+                    .atZoneSameInstant(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
+            return "Last updated " + date;
+        } catch (DateTimeParseException error) {
+            Log.e("MessMenuWidget", "Could not parse last-updated date: " + timestamp, error);
+            return null;
+        }
     }
 
     private static String formatHostelApiCode(String hostel) {
@@ -458,15 +521,23 @@ public class MessMenuWidget extends AppWidgetProvider {
     public void onUpdate(Context context, AppWidgetManager appWidgetManager,
                          int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
-            appWidgetManager.partiallyUpdateAppWidget(appWidgetId,
-                    createFrame(context, appWidgetManager.getAppWidgetOptions(appWidgetId)));
             updateAppWidget(context, appWidgetManager, appWidgetId);
         }
+        if (isRefreshing()) holdBroadcast(goAsync());
     }
 
     @Override
     public void onDeleted(Context context, int[] appWidgetIds) {
-        for (int appWidgetId : appWidgetIds) pendingMeals.remove(appWidgetId);
+        SharedPreferences.Editor legacyPrefs = widgetPrefs(context).edit();
+        SharedPreferences.Editor listPrefs = context.getSharedPreferences(
+                MessMenuRemoteViewsFactory.PREFS_NAME, Context.MODE_PRIVATE).edit();
+        for (int appWidgetId : appWidgetIds) {
+            pendingMeals.remove(appWidgetId);
+            legacyPrefs.remove("appwidget_" + appWidgetId);
+            listPrefs.remove(MessMenuRemoteViewsFactory.KEY_MENU_PREFIX + appWidgetId);
+        }
+        legacyPrefs.apply();
+        listPrefs.apply();
     }
 
     @Override

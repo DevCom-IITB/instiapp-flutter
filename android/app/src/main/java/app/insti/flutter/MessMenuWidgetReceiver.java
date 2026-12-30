@@ -32,5 +32,6 @@ public class MessMenuWidgetReceiver extends BroadcastReceiver {
 
         AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
         MessMenuWidget.updateAppWidget(context, appWidgetManager, appWidgetId, mealType);
+        if (MessMenuWidget.isRefreshing()) MessMenuWidget.holdBroadcast(goAsync());
     }
 }

@@ -6,7 +6,6 @@ import 'package:InstiApp/src/routes/newCalendarPage.dart';
 import 'package:InstiApp/src/routes/explorepage.dart';
 import 'package:InstiApp/src/api/model/mess.dart';
 import 'package:InstiApp/src/api/model/mess_menu_last_updated.dart';
-import 'package:InstiApp/src/api/apiclient.dart';
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/routes/qr_encryption.dart';
 
@@ -48,10 +47,6 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
   static const String _messMenuHostelKey = 'mess_menu_selected_hostel';
   static const MethodChannel _messMenuWidgetChannel =
       MethodChannel('instiapp/mess_menu_widget');
-  static final InstiAppApi _messMenuLastUpdatedApi = InstiAppApi(
-    Dio(BaseOptions(baseUrl: messMenuLastUpdatedApiBaseUrl)),
-    baseUrl: messMenuLastUpdatedApiBaseUrl,
-  );
 
   final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
@@ -154,9 +149,7 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
       _selectedHostel = savedSelection ??
           (profileSelection?.isNotEmpty == true ? profileSelection! : '1');
     });
-    if (savedSelection != null) {
-      unawaited(_syncMessMenuWidgetHostel(savedSelection));
-    }
+    unawaited(_syncMessMenuWidgetHostel(_selectedHostel));
     unawaited(_loadMessMenuLastUpdated(_selectedHostel));
   }
 
@@ -192,7 +185,8 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
     setState(() => _lastUpdatedText = 'Checking last update...');
 
     try {
-      final response = await _messMenuLastUpdatedApi.getMessMenuLastUpdated(
+      final client = BlocProvider.of(context)!.bloc.client;
+      final response = await client.getMessMenuLastUpdated(
         messMenuLastUpdatedHostelCode(hostel),
       );
       if (!response.success) {
@@ -200,12 +194,13 @@ class _HomepageState extends State<Homepage> with TickerProviderStateMixin {
             'Last-updated endpoint returned success=false');
       }
 
-      _setLastUpdatedText(
-        'Last updated ${DateFormat('d MMM yyyy').format(response.lastUpdated)}',
-        requestId,
-      );
+      final localDate =
+          DateFormat('d MMM yyyy').format(response.lastUpdated.toLocal());
+      _setLastUpdatedText('Last updated $localDate', requestId);
     } on DioException catch (error) {
-      debugPrint('Failed to fetch mess menu last-updated date: $error');
+      if (error.response?.statusCode != 404) {
+        debugPrint('Failed to fetch mess menu last-updated date: $error');
+      }
       _setLastUpdatedText('Last updated unavailable', requestId);
     } on FormatException catch (error) {
       debugPrint('Invalid mess menu last-updated response: $error');

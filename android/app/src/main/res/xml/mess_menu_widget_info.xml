@@ -2,7 +2,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialKeyguardLayout="@layout/mess_menu_widget"
     android:initialLayout="@layout/mess_menu_widget"
-    android:configure="app.insti.flutter.MessMenuWidgetWithHostelConfigureActivity"
     android:minWidth="300dp"
     android:minHeight="132dp"
     android:minResizeWidth="260dp"

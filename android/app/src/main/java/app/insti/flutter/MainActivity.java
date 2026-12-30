@@ -83,6 +83,16 @@ public class MainActivity extends FlutterActivity {
 				flutterEngine.getDartExecutor().getBinaryMessenger(),
 				MESS_MENU_WIDGET_CHANNEL)
 				.setMethodCallHandler((call, result) -> {
+					if ("publishMenus".equals(call.method)) {
+						try {
+							MessMenuWidget.publishMenus(
+									this, call.argument("menus"), Boolean.TRUE.equals(call.argument("fromCache")));
+							result.success(null);
+						} catch (IllegalArgumentException error) {
+							result.error("invalid_menus", "Could not read mess menus", null);
+						}
+						return;
+					}
 					if (!"syncHostel".equals(call.method)) {
 						result.notImplemented();
 						return;
