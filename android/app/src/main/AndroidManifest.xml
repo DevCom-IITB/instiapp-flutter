@@ -40,6 +40,30 @@
                 android:resource="@xml/mess_menu_widget_info" />
         </receiver>
 
+        <receiver android:name=".CalendarWidget"
+            android:label="@string/calendar_widget_today_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_widget_today_info" />
+        </receiver>
+
+        <receiver android:name=".CalendarWeekWidget"
+            android:label="@string/calendar_widget_week_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_widget_week_info" />
+        </receiver>
+
+        <service android:name=".CalendarWidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <service
             android:name=".MessMenuRemoteViewsService"
             android:exported="false"

@@ -3,7 +3,6 @@ import 'package:InstiApp/src/components/calendarPage/eventsSectionWidget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
-import 'package:date_format/date_format.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:InstiApp/src/api/response/calendar_feed_response.dart';
 import '../components/calendarPage/monthSelectMenuWidget.dart';
@@ -73,43 +72,12 @@ class _CalendarPageState extends State<CalendarPage>
   Future<void> _fetchCalendarFeed() async {
     final bloc = BlocProvider.of(context)!.bloc;
 
-    var sessionHeader = bloc.getSessionIdHeader();
-    if (sessionHeader.isEmpty) {
-      try {
-        await bloc.session
-            .firstWhere((session) => session?.sessionid?.isNotEmpty == true)
-            .timeout(const Duration(seconds: 5));
-      } catch (_) {}
-      sessionHeader = bloc.getSessionIdHeader();
-    }
-
-    if (sessionHeader.isEmpty) {
-      debugPrint('Calendar feed skipped: missing session cookie.');
-      if (mounted) {
-        setState(() {
-          _calendarResponse = CalendarFeedResponse(items: []);
-        });
-      }
-      return;
-    }
-
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, 1);
     final end = DateTime(now.year, now.month + 1, 1);
-    final isoFormat = [yyyy, '-', mm, '-', dd];
 
     try {
-      print('hellllo');
-      print(start);
-      print(end);
-      print(isoFormat);
-
-      final response = await bloc.getCalendarFeedCombined(
-        sessionHeader,
-        formatDate(start, isoFormat),
-        formatDate(end, isoFormat),
-        'Asia/Kolkata',
-      );
+      final response = await bloc.loadCalendarRange(start, end);
       if (!mounted) {
         return;
       }

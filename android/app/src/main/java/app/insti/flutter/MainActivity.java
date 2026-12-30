@@ -2,12 +2,16 @@ package app.insti.flutter;
 
 import android.view.WindowManager;
 
+import org.json.JSONException;
+
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.plugin.common.MethodChannel;
 
 public class MainActivity extends FlutterActivity {
 	private static final String CHANNEL_NAME = "instiapp/profile_screen_protection";
+	private static final String MESS_MENU_WIDGET_CHANNEL = "instiapp/mess_menu_widget";
+	private static final String CALENDAR_WIDGET_CHANNEL = "instiapp/calendar_widget";
 	private static final boolean ENABLE_PROFILE_BRIGHTNESS_BOOST = false;
 	private Float previousScreenBrightness;
 
@@ -43,6 +47,58 @@ public class MainActivity extends FlutterActivity {
 						default:
 							result.notImplemented();
 							break;
+					}
+				});
+
+		new MethodChannel(
+				flutterEngine.getDartExecutor().getBinaryMessenger(),
+				CALENDAR_WIDGET_CHANNEL)
+				.setMethodCallHandler((call, result) -> {
+					switch (call.method) {
+						case "begin":
+							result.success(CalendarWidget.begin(this, (String) call.arguments));
+							break;
+						case "publish":
+							try {
+								CalendarWidget.publish(this, call.argument("account"), call.argument("days"));
+								result.success(null);
+							} catch (JSONException error) {
+								result.error("invalid_snapshot", "Could not read calendar days", null);
+							}
+							break;
+						case "finish":
+							CalendarWidget.finish(this, (String) call.arguments);
+							result.success(null);
+							break;
+						case "clear":
+							CalendarWidget.clear(this);
+							result.success(null);
+							break;
+						default:
+							result.notImplemented();
+					}
+				});
+
+		new MethodChannel(
+				flutterEngine.getDartExecutor().getBinaryMessenger(),
+				MESS_MENU_WIDGET_CHANNEL)
+				.setMethodCallHandler((call, result) -> {
+					if (!"syncHostel".equals(call.method)) {
+						result.notImplemented();
+						return;
+					}
+
+					String hostel = call.argument("hostel");
+					if (hostel == null || hostel.trim().isEmpty()) {
+						result.error("invalid_hostel", "Hostel must not be empty", null);
+						return;
+					}
+
+					try {
+						MessMenuWidget.syncSelectedHostel(this, hostel);
+						result.success(null);
+					} catch (IllegalArgumentException error) {
+						result.error("invalid_hostel", error.getMessage(), null);
 					}
 				});
 	}
