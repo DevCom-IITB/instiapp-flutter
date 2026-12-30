@@ -8,12 +8,13 @@ void main() {
     test('parses the API timestamp and status', () {
       final response = MessMenuLastUpdated.fromJson({
         'hostel': 'H19',
-        'last_updated': '2026-06-08T21:39:19.802000',
+        'last_updated': '2026-08-24T18:46:12.888000Z',
         'success': true,
       });
 
       expect(response.hostel, 'H19');
-      expect(response.lastUpdated, DateTime(2026, 6, 8, 21, 39, 19, 802));
+      expect(response.lastUpdated, DateTime.utc(2026, 8, 24, 18, 46, 12, 888));
+      expect(response.lastUpdated.isUtc, isTrue);
       expect(response.success, isTrue);
     });
 
@@ -33,38 +34,40 @@ void main() {
       expect(messMenuLastUpdatedHostelCode('tansa'), 'tansa');
     });
 
-    test('sends last-updated requests to the configured API host', () async {
-      Uri? requestedUri;
-      final dio = Dio(BaseOptions(baseUrl: messMenuLastUpdatedApiBaseUrl))
+    test('uses the same API base for menus and last-updated dates', () async {
+      final requestedUris = <Uri>[];
+      final dio = Dio()
         ..interceptors.add(
           InterceptorsWrapper(
             onRequest: (options, handler) {
-              requestedUri = options.uri;
+              requestedUris.add(options.uri);
               handler.resolve(
                 Response(
                   requestOptions: options,
                   statusCode: 200,
-                  data: {
-                    'hostel': 'H19',
-                    'last_updated': '2026-06-08T21:39:19.802000',
-                    'success': true,
-                  },
+                  data: options.uri.path.endsWith('/mess')
+                      ? <Map<String, dynamic>>[]
+                      : {
+                          'hostel': 'H19',
+                          'last_updated': '2026-08-24T18:46:12.888000Z',
+                          'success': true,
+                        },
                 ),
               );
             },
           ),
         );
 
-      await InstiAppApi(
-        dio,
-        baseUrl: messMenuLastUpdatedApiBaseUrl,
-      ).getMessMenuLastUpdated('H19');
+      final client = InstiAppApi(dio);
+      await client.getHostelMess();
+      await client.getMessMenuLastUpdated('H19');
 
       expect(
-        requestedUri,
-        Uri.parse(
-          '${messMenuLastUpdatedApiBaseUrl}menu-last-updated/H19',
-        ),
+        requestedUris.map((uri) => uri.toString()),
+        [
+          'https://gymkhana.iitb.ac.in/instiapp/api/mess',
+          'https://gymkhana.iitb.ac.in/instiapp/api/menu-last-updated/H19',
+        ],
       );
     });
   });

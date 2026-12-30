@@ -25,8 +25,9 @@ import android.widget.RemoteViews;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 
-import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -54,9 +55,8 @@ public class MessMenuWidget extends AppWidgetProvider {
     private static final String WIDGET_PREFS_NAME = "app.insti.flutter.MessMenuWidget";
     private static final String SELECTED_HOSTEL_PREF_KEY = "selected_hostel";
     private static final String HOSTEL_MENU_PREFIX = "hostel_menu_";
-    private static final String LAST_UPDATED_PREFIX = "last_updated_";
-    private static final String LAST_UPDATED_API_BASE_URL =
-            "http://10.195.160.175:5005/api/";
+    private static final String LAST_UPDATED_TIMESTAMP_PREFIX = "last_updated_timestamp_";
+    private static final String LAST_UPDATED_UNAVAILABLE = "Last updated unavailable";
 
     // Action sent by the meal buttons via BroadcastReceiver
     public static final String ACTION_MEAL_OVERRIDE = "app.insti.flutter.ACTION_MEAL_OVERRIDE";
@@ -187,8 +187,11 @@ public class MessMenuWidget extends AppWidgetProvider {
         RemoteViews views = createFrame(context, appWidgetManager.getAppWidgetOptions(appWidgetId));
         attachMealButtonIntents(context, appWidgetId, views);
         views.setTextViewText(R.id.header_title, formatHostelTitle(hostel));
-        views.setTextViewText(R.id.last_updated_text_view, widgetPrefs(context).getString(
-                LAST_UPDATED_PREFIX + hostelKey(hostel), "Last updated unavailable"));
+        String timestamp = widgetPrefs(context).getString(
+                LAST_UPDATED_TIMESTAMP_PREFIX + hostelKey(hostel), null);
+        String lastUpdated = formatLastUpdatedLabel(timestamp);
+        views.setTextViewText(R.id.last_updated_text_view,
+                lastUpdated != null ? lastUpdated : LAST_UPDATED_UNAVAILABLE);
         String currentMenu = displayMessMenu(context, views, menu, overrideMeal);
         if (currentMenu == null || currentMenu.trim().isEmpty()) {
             currentMenu = context.getString(menu == null ? noCacheMessage : R.string.mess_widget_no_meal);
@@ -404,17 +407,15 @@ public class MessMenuWidget extends AppWidgetProvider {
             Log.e("MessMenuWidget", "Cannot fetch last-updated date without a hostel");
             return;
         }
-        String url = Uri.parse(LAST_UPDATED_API_BASE_URL)
-                .buildUpon()
-                .appendPath("menu-last-updated")
-                .appendPath(formatHostelApiCode(hostel))
-                .build()
-                .toString();
-        retrofitInterface.getMessMenuLastUpdated(url)
+        retrofitInterface.getMessMenuLastUpdated(formatHostelApiCode(hostel))
                 .enqueue(new Callback<MenuLastUpdated>() {
                     @Override
                     public void onResponse(Call<MenuLastUpdated> call,
                                            Response<MenuLastUpdated> response) {
+                        if (response.code() == 404) {
+                            updateLastUpdated(context, appWidgetManager, appWidgetId, hostel, null);
+                            return;
+                        }
                         if (!response.isSuccessful()) {
                             Log.e("MessMenuWidget", "Last-updated request failed: HTTP "
                                     + response.code());
@@ -422,27 +423,9 @@ public class MessMenuWidget extends AppWidgetProvider {
                         }
 
                         MenuLastUpdated result = response.body();
-                        if (result == null || !result.isSuccess()
-                                || result.getLastUpdated() == null) {
-                            Log.e("MessMenuWidget", "Last-updated response was incomplete");
-                            return;
-                        }
-
-                        String label = formatLastUpdatedLabel(result.getLastUpdated());
-                        if (label == null) {
-                            return;
-                        }
-
-                        String key = hostelKey(hostel);
-                        widgetPrefs(context).edit().putString(LAST_UPDATED_PREFIX + key, label).apply();
-                        if (appWidgetManager.getAppWidgetInfo(appWidgetId) == null
-                                || !key.equals(hostelKey(loadSelectedHostel(context, appWidgetId)))) {
-                            return;
-                        }
-                        RemoteViews update = new RemoteViews(
-                                context.getPackageName(), R.layout.mess_menu_widget);
-                        update.setTextViewText(R.id.last_updated_text_view, label);
-                        appWidgetManager.partiallyUpdateAppWidget(appWidgetId, update);
+                        String timestamp = result != null && result.isSuccess()
+                                ? result.getLastUpdated() : null;
+                        updateLastUpdated(context, appWidgetManager, appWidgetId, hostel, timestamp);
                     }
 
                     @Override
@@ -452,20 +435,34 @@ public class MessMenuWidget extends AppWidgetProvider {
                 });
     }
 
-    private static String formatLastUpdatedLabel(String timestamp) {
-                if (timestamp == null || timestamp.length() < 10) {
-                    Log.e("MessMenuWidget", "Invalid last-updated timestamp: " + timestamp);
-                    return null;
-                }
+    private static void updateLastUpdated(Context context, AppWidgetManager manager, int widgetId,
+                                          String hostel, String timestamp) {
+        String label = formatLastUpdatedLabel(timestamp);
+        String key = hostelKey(hostel);
+        widgetPrefs(context).edit()
+                .putString(LAST_UPDATED_TIMESTAMP_PREFIX + key, label != null ? timestamp : null)
+                .apply();
+        if (manager.getAppWidgetInfo(widgetId) == null
+                || !key.equals(hostelKey(loadSelectedHostel(context, widgetId)))) {
+            return;
+        }
+        RemoteViews update = new RemoteViews(context.getPackageName(), R.layout.mess_menu_widget);
+        update.setTextViewText(R.id.last_updated_text_view,
+                label != null ? label : LAST_UPDATED_UNAVAILABLE);
+        manager.partiallyUpdateAppWidget(widgetId, update);
+    }
 
-                try {
-                    String date = LocalDate.parse(timestamp.substring(0, 10))
-                            .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
-                    return "Last updated " + date;
-                } catch (DateTimeParseException error) {
-                    Log.e("MessMenuWidget", "Could not parse last-updated date: " + timestamp, error);
-                    return null;
-                }
+    private static String formatLastUpdatedLabel(String timestamp) {
+        if (timestamp == null) return null;
+        try {
+            String date = OffsetDateTime.parse(timestamp)
+                    .atZoneSameInstant(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
+            return "Last updated " + date;
+        } catch (DateTimeParseException error) {
+            Log.e("MessMenuWidget", "Could not parse last-updated date: " + timestamp, error);
+            return null;
+        }
     }
 
     private static String formatHostelApiCode(String hostel) {

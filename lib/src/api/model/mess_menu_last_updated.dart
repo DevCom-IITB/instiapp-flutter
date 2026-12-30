@@ -1,6 +1,3 @@
-const String messMenuLastUpdatedApiBaseUrl =
-    'http://10.195.160.175:5005/api/';
-
 class MessMenuLastUpdated {
   final String hostel;
   final DateTime lastUpdated;
