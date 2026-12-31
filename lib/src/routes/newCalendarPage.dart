@@ -1,5 +1,6 @@
 import 'package:InstiApp/src/bloc_provider.dart';
 import 'package:InstiApp/src/components/calendarPage/eventsSectionWidget.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:InstiApp/src/utils/responsive.dart';
@@ -10,7 +11,6 @@ import '../components/calendarPage/calendarHeaderRow.dart';
 import '../components/calendarPage/calendarFilters.dart';
 import '../components/calendarPage/listView.dart';
 import '../components/calendarPage/weekViewScroll.dart';
-import '../components/calendarPage/monthViewScroll.dart';
 import '../components/calendarPage/monthGridCalendarScroll.dart';
 import '../blocs/new_calendar_bloc.dart';
 
@@ -28,6 +28,15 @@ class _CalendarPageState extends State<CalendarPage>
   String _selectedView = 'day';
   bool _showMonthSelector = false;
   int _filterVersion = 0;
+  double _handleDragDistance = 0;
+  late final AnimationController _calendarExpansion;
+
+  double get _dayHeight => Responsive.width(70, context);
+  double get _monthHeight =>
+      Responsive.height(_showMonthSelector ? 450 : 580, context);
+
+  static const _dayFade = Interval(0, 0.5, curve: Curves.easeInOut);
+  static const _monthFade = Interval(0.5, 1, curve: Curves.easeInOut);
 // inside _ExplorePageState
   final ScrollController _listController = ScrollController();
   double _maxScrollOffset = double.infinity;
@@ -102,21 +111,14 @@ class _CalendarPageState extends State<CalendarPage>
     }
   }
 
-  late AnimationController _controller;
-
-  // Maximum height the new widget can expand to
-  double get _maxHeight => Responsive.width(340, context);
-  // Initial height of the Week View widget
-  double get _weekViewHeight => Responsive.width(70, context);
   @override
   void initState() {
     super.initState();
     _calendarCubit = NewCalendarCubit();
-    _controller = AnimationController(
+    _calendarExpansion = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 200),
     );
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchCalendarFeed();
     });
@@ -139,8 +141,8 @@ class _CalendarPageState extends State<CalendarPage>
 
   @override
   void dispose() {
+    _calendarExpansion.dispose();
     _calendarCubit.dispose();
-    _controller.dispose();
     _listController.dispose();
     _weekPageController.dispose();
     _monthPageController.dispose();
@@ -148,26 +150,141 @@ class _CalendarPageState extends State<CalendarPage>
     super.dispose();
   }
 
+  void _showCalendarView(String view, DateTime date) {
+    if (view == _selectedView) return;
+
+    setState(() => _selectedView = view);
+    _calendarCubit.setVisibleDate(date);
+
+    if (view == 'list') return;
+
+    _settleCalendar();
+    _positionCalendarView(view, date);
+  }
+
+  void _positionCalendarView(String view, DateTime date) {
+    final controller =
+        view == 'month' ? _monthPageController : _weekPageController;
+    final now = DateTime.now();
+    final offset = view == 'month'
+        ? (date.year - now.year) * 12 + date.month - now.month
+        : _getWeekOffset(date);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && controller.hasClients) {
+        controller.jumpToPage(10000 + offset);
+      }
+    });
+  }
+
+  void _toggleCalendarView() {
+    if (_selectedView == 'day') {
+      _showCalendarView('month', _calendarCubit.currentDate);
+    } else {
+      _showCalendarView('day', _calendarCubit.selectedDate);
+    }
+  }
+
+  void _settleCalendar() {
+    _calendarExpansion.animateTo(
+      _selectedView == 'month' ? 1 : 0,
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _handleDragStart(DragStartDetails details) {
+    _calendarExpansion.stop();
+    _handleDragDistance = 0;
+    if (_selectedView == 'day') {
+      _positionCalendarView('month', _calendarCubit.currentDate);
+    } else {
+      _positionCalendarView('day', _calendarCubit.selectedDate);
+    }
+  }
+
   void _handleDragUpdate(DragUpdateDetails details) {
-    _controller.value += details.primaryDelta! / _maxHeight;
+    final delta = details.delta.dy;
+    _handleDragDistance += delta;
+    _calendarExpansion.value += delta / (_monthHeight - _dayHeight);
   }
 
   void _handleDragEnd(DragEndDetails details) {
-    // Snap to expanded or collapsed state based on how far the user dragged
-    if (_controller.value > 0.5) {
-      _controller.forward();
+    if (_handleDragDistance > 0 ||
+        (_selectedView == 'month' && _handleDragDistance < 0)) {
+      _toggleCalendarView();
     } else {
-      _controller.reverse();
+      _settleCalendar();
     }
   }
 
-  void _handleTap() {
-    // Toggle between expanded and collapsed states
-    if (_controller.value > 0.5) {
-      _controller.reverse();
-    } else {
-      _controller.forward();
-    }
+  Widget _buildCalendarView() {
+    final isMonth = _selectedView == 'month';
+    return AnimatedBuilder(
+      animation: _calendarExpansion,
+      builder: (context, _) {
+        final progress = _calendarExpansion.value;
+        final dayOpacity = 1 - _dayFade.transform(progress);
+        final monthOpacity = _monthFade.transform(progress);
+        return SizedBox(
+          height: _dayHeight + (_monthHeight - _dayHeight) * progress,
+          child: Stack(
+            children: [
+              if (progress < 1 || !isMonth)
+                Positioned(
+                  key: const ValueKey('calendar-day'),
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: _dayHeight,
+                  child: IgnorePointer(
+                    ignoring: isMonth || dayOpacity == 0,
+                    child: Opacity(
+                      opacity: dayOpacity,
+                      child: WeekCalendarScroll(
+                        key: const PageStorageKey('calendar-week-pages'),
+                        pageController: _weekPageController,
+                        onDateSelected: _calendarCubit.selectDate,
+                        onVisibleDateChanged: (date) {
+                          if (_selectedView == 'day') {
+                            _calendarCubit.setVisibleDate(date);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              if (progress > 0 || isMonth)
+                Positioned(
+                  key: const ValueKey('calendar-month'),
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: _monthHeight,
+                  child: IgnorePointer(
+                    ignoring: !isMonth || monthOpacity == 0,
+                    child: Opacity(
+                      opacity: monthOpacity,
+                      child: MonthGridCalendarScroll(
+                        key: const PageStorageKey('calendar-month-pages'),
+                        filterVersion: _filterVersion,
+                        pageController: _monthPageController,
+                        onDateSelected: (date) {
+                          _calendarCubit.selectDate(date);
+                          _showCalendarView('day', date);
+                        },
+                        onVisibleDateChanged: (date) {
+                          if (_selectedView == 'month') {
+                            _calendarCubit.setVisibleDate(date);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -236,6 +353,9 @@ class _CalendarPageState extends State<CalendarPage>
 
                                           var value = await showMenu<String>(
                                             context: context,
+                                            color: const Color(0xFFF6F6F6),
+                                            surfaceTintColor:
+                                                Colors.transparent,
                                             position: RelativeRect.fromLTRB(
                                               MediaQuery.of(context).size.width,
                                               kToolbarHeight,
@@ -319,10 +439,11 @@ class _CalendarPageState extends State<CalendarPage>
                                               ),
                                             ],
                                           );
-                                          if (value != null) {
-                                            setState(() {
-                                              _selectedView = value;
-                                            });
+                                          if (mounted && value != null) {
+                                            final date = value == 'day'
+                                                ? calendarCubit.selectedDate
+                                                : calendarCubit.currentDate;
+                                            _showCalendarView(value, date);
                                           }
                                           print(
                                               'Selected: $_selectedView and value: $value');
@@ -574,146 +695,35 @@ class _CalendarPageState extends State<CalendarPage>
                                         mainAxisSize: MainAxisSize.min,
                                         spacing: 0,
                                         children: [
-                                          if (_selectedView == 'day'
-                                              // ||
-                                              //     _selectedView == 'month'
-                                              )
-                                            AnimatedBuilder(
-                                              animation: _controller,
-                                              builder: (context, child) {
-                                                // if (_selectedView == 'month') {
-                                                //   _controller.value = 0.2;
-                                                // }
-                                                double currentHeight =
-                                                    _weekViewHeight +
-                                                        (_controller.value *
-                                                            (_maxHeight -
-                                                                _weekViewHeight));
-
-                                                return Container(
-                                                  height: currentHeight,
-                                                  width: double.infinity,
-                                                  color:
-                                                      const Color(0xFFF6F6F6),
-                                                  child: Stack(
-                                                    children: [
-                                                      Opacity(
-                                                        opacity: (1.0 -
-                                                                _controller
-                                                                    .value)
-                                                            .clamp(0.0, 1.0),
-                                                        child: _controller
-                                                                    .value <
-                                                                0.9
-                                                            ? WeekCalendarScroll(
-                                                                pageController:
-                                                                    _weekPageController,
-                                                                onDateSelected:
-                                                                    (DateTime
-                                                                        date) {
-                                                                  calendarCubit
-                                                                      .selectDate(
-                                                                          date);
-                                                                },
-                                                                onVisibleDateChanged:
-                                                                    (DateTime
-                                                                        date) {
-                                                                  calendarCubit
-                                                                      .setVisibleDate(
-                                                                          date);
-                                                                },
-                                                              )
-                                                            : const SizedBox
-                                                                .shrink(),
-                                                      ),
-                                                      Opacity(
-                                                        opacity: _controller
-                                                            .value
-                                                            .clamp(0.0, 1.0),
-                                                        child: _controller
-                                                                    .value >
-                                                                0.1
-                                                            ? SingleChildScrollView(
-                                                                child:
-                                                                    MonthCalendarScroll(
-                                                                pageController:
-                                                                    _monthPageController,
-                                                                onDateSelected:
-                                                                    (DateTime
-                                                                        date) {
-                                                                  calendarCubit
-                                                                      .selectDate(
-                                                                          date);
-                                                                },
-                                                                onVisibleDateChanged:
-                                                                    (DateTime
-                                                                        date) {
-                                                                  calendarCubit
-                                                                      .setVisibleDate(
-                                                                          date);
-                                                                },
-                                                              ))
-                                                            : const SizedBox
-                                                                .shrink(),
-                                                      ),
-                                                    ],
+                                          _buildCalendarView(),
+                                          if (_selectedView != 'month' ||
+                                              !_showMonthSelector)
+                                            GestureDetector(
+                                              onTap: _toggleCalendarView,
+                                              dragStartBehavior:
+                                                  DragStartBehavior.down,
+                                              onVerticalDragStart:
+                                                  _handleDragStart,
+                                              onVerticalDragUpdate:
+                                                  _handleDragUpdate,
+                                              onVerticalDragCancel:
+                                                  _settleCalendar,
+                                              onVerticalDragEnd:
+                                                  _handleDragEnd,
+                                              child: Listener(
+                                                onPointerCancel: (_) {
+                                                  _handleDragDistance = 0;
+                                                },
+                                                child: AnimatedBuilder(
+                                                  animation: _calendarExpansion,
+                                                  builder: (context, _) =>
+                                                      DragHandleWidget(
+                                                    expansion:
+                                                        _calendarExpansion.value,
                                                   ),
-                                                );
-                                              },
-                                            )
-                                          else if (_selectedView == 'month')
-                                            ConstrainedBox(
-                                              constraints: BoxConstraints(
-                                                maxHeight: _showMonthSelector
-                                                    ? Responsive.height(
-                                                        450, context)
-                                                    : Responsive.height(
-                                                        580, context),
-                                              ),
-                                              child: MonthGridCalendarScroll(
-                                                filterVersion: _filterVersion,
-                                                pageController:
-                                                    _monthPageController,
-                                                onDateSelected:
-                                                    (DateTime date) {
-                                                  calendarCubit
-                                                      .selectDate(date);
-                                                  final int weekOffset =
-                                                      _getWeekOffset(date);
-                                                  setState(() {
-                                                    _selectedView = 'day';
-                                                  });
-                                                  WidgetsBinding.instance
-                                                      .addPostFrameCallback(
-                                                          (_) {
-                                                    if (_weekPageController
-                                                        .hasClients) {
-                                                      _weekPageController
-                                                          .jumpToPage(10000 +
-                                                              weekOffset);
-                                                    }
-                                                  });
-                                                },
-                                                onVisibleDateChanged:
-                                                    (DateTime date) {
-                                                  calendarCubit
-                                                      .setVisibleDate(date);
-                                                },
+                                                ),
                                               ),
                                             ),
-                                          if (_selectedView != 'month' ||
-                                              (_selectedView == 'month' &&
-                                                  !_showMonthSelector))
-                                            GestureDetector(
-                                                onTap: _handleTap,
-                                                onVerticalDragUpdate:
-                                                    _handleDragUpdate,
-                                                onVerticalDragEnd:
-                                                    _handleDragEnd,
-                                                child: DragHandleWidget(
-                                                  isDayView:
-                                                      _selectedView == 'day',
-                                                )),
                                         ],
                                       ),
                                     ],
@@ -731,16 +741,29 @@ class _CalendarPageState extends State<CalendarPage>
                           selectedDate: calendarCubit.selectedDate,
                         ),
                       )
-                    else if (_selectedView == 'day')
+                    else
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.only(
-                              bottom: Responsive.height(100, context)),
-                          child: EventsSectionWidget(
-                            key: ValueKey(
-                                '${calendarCubit.selectedDate}_$_filterVersion'),
-                            day: calendarCubit.selectedDate,
-                            topMargin: 16,
+                        child: AnimatedBuilder(
+                          animation: _calendarExpansion,
+                          builder: (context, child) {
+                            final opacity =
+                                1 - _dayFade.transform(_calendarExpansion.value);
+                            if (opacity == 0) return const SizedBox.shrink();
+
+                            return IgnorePointer(
+                              ignoring: _selectedView != 'day',
+                              child: Opacity(opacity: opacity, child: child),
+                            );
+                          },
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.only(
+                                bottom: Responsive.height(100, context)),
+                            child: EventsSectionWidget(
+                              key: ValueKey(
+                                  '${calendarCubit.selectedDate}_$_filterVersion'),
+                              day: calendarCubit.selectedDate,
+                              topMargin: 16,
+                            ),
                           ),
                         ),
                       ),
@@ -754,9 +777,9 @@ class _CalendarPageState extends State<CalendarPage>
 }
 
 class DragHandleWidget extends StatelessWidget {
-  final bool isDayView;
+  final double expansion;
 
-  const DragHandleWidget({required this.isDayView});
+  const DragHandleWidget({required this.expansion});
 
   @override
   Widget build(BuildContext context) {
@@ -764,12 +787,12 @@ class DragHandleWidget extends StatelessWidget {
       width: double.infinity,
       color: Colors.transparent, // Makes the entire width interactive
       padding: EdgeInsets.symmetric(
-        vertical: Responsive.height(isDayView ? 11 : 14, context),
+        vertical: Responsive.height(11 + 3 * expansion, context),
       ),
       child: Center(
         child: Container(
           width: Responsive.width(60, context),
-          height: Responsive.height(isDayView ? 5 : 8, context),
+          height: Responsive.height(5 + 3 * expansion, context),
           decoration: ShapeDecoration(
             color: const Color(0xFFD2D5DA),
             shape: RoundedRectangleBorder(

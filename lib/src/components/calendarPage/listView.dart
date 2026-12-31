@@ -20,6 +20,11 @@ class ListViewWidget extends StatefulWidget {
 
 class _ListViewWidgetState extends State<ListViewWidget> {
   late Future<CalendarFeedResponse?> _eventsFuture;
+  final ScrollController _localController = ScrollController();
+  bool _showScrollToTop = false;
+
+  ScrollController get _scrollController =>
+      widget.controller ?? _localController;
 
   @override
   void initState() {
@@ -33,6 +38,32 @@ class _ListViewWidgetState extends State<ListViewWidget> {
     if (!DateUtils.isSameMonth(oldWidget.selectedDate, widget.selectedDate)) {
       _eventsFuture = _fetchMonth();
     }
+  }
+
+  @override
+  void dispose() {
+    _localController.dispose();
+    super.dispose();
+  }
+
+  bool _onScrollUpdate(ScrollUpdateNotification notification) {
+    if (notification.depth == 0) {
+      final showButton = notification.metrics.extentBefore > 300;
+      if (_showScrollToTop != showButton) {
+        setState(() => _showScrollToTop = showButton);
+      }
+    }
+    return false;
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+
+    _scrollController.animateTo(
+      _scrollController.position.minScrollExtent,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<CalendarFeedResponse?> _fetchMonth() {
@@ -80,19 +111,44 @@ class _ListViewWidgetState extends State<ListViewWidget> {
 
     // Anchor the selected day at offset zero, with earlier dates above it.
     final centerKey = ValueKey(selected);
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: Responsive.width(16, context)),
-      child: CustomScrollView(
-        controller: widget.controller,
-        center: centerKey,
-        slivers: [
-          SliverList.list(children: earlier.reversed.toList()),
-          SliverList.list(key: centerKey, children: upcoming),
-          SliverToBoxAdapter(
-            child: SizedBox(height: Responsive.height(100, context)),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: Responsive.width(16, context)),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onScrollUpdate,
+            child: CustomScrollView(
+              controller: _scrollController,
+              center: centerKey,
+              slivers: [
+                SliverList.list(children: earlier.reversed.toList()),
+                SliverList.list(key: centerKey, children: upcoming),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: Responsive.height(100, context)),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+        if (_showScrollToTop)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              heroTag: null,
+              mini: true,
+              backgroundColor: const Color(0xFF306FDC),
+              onPressed: _scrollToTop,
+              child: const Icon(
+                Icons.arrow_upward,
+                color: Colors.white,
+                semanticLabel: 'Scroll to top',
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

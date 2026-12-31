@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.SpannableString;
@@ -20,6 +21,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -155,7 +157,7 @@ public class CalendarWidget extends AppWidgetProvider {
                     : context.getResources().getQuantityString(R.plurals.calendar_widget_events,
                     count, count));
             views.setOnClickPendingIntent(R.id.calendar_month, open);
-            bindWeek(context, views, id, first, selected);
+            bindWeek(context, views, id, first, today, selected);
         } else {
             views.setTextViewText(R.id.calendar_today_date, format(today, "d"));
             views.setTextViewText(R.id.calendar_today_weekday, format(today, "EEE"));
@@ -181,23 +183,34 @@ public class CalendarWidget extends AppWidgetProvider {
     }
 
     private static void bindWeek(Context context, RemoteViews views, int id, LocalDate first,
-                                 LocalDate selected) {
+                                 LocalDate today, LocalDate selected) {
+        YearMonth displayedMonth = YearMonth.from(selected);
+        int blue = context.getColor(R.color.calendar_widget_blue);
         for (int index = 0; index < 7; index++) {
             LocalDate date = first.plusDays(index);
             int dateView = DATES[index];
             boolean active = date.equals(selected);
+            boolean isToday = date.equals(today);
             views.setTextViewText(WEEKDAYS[index], format(date, "EEEEE"));
             SpannableString dayLabel = new SpannableString(format(date, "d"));
-            if (active) {
+            if (active || isToday) {
                 dayLabel.setSpan(new StyleSpan(Typeface.BOLD), 0, dayLabel.length(),
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             views.setTextViewText(dateView, dayLabel);
             views.setContentDescription(dateView, format(date, "EEEE, MMMM d")
+                    + (isToday ? context.getString(R.string.calendar_widget_today_marker) : "")
                     + (active ? context.getString(R.string.calendar_widget_selected) : ""));
-            views.setInt(dateView, "setBackgroundResource", active
-                    ? R.drawable.calendar_widget_selected_date : android.R.color.transparent);
-            views.setTextColor(dateView, active ? 0xffffffff : 0xff111111);
+            int background = active ? R.drawable.calendar_widget_selected_date
+                    : isToday ? R.drawable.calendar_widget_today_outline : android.R.color.transparent;
+            views.setInt(dateView, "setBackgroundResource", background);
+
+            int textColor = active ? Color.WHITE : isToday ? blue : 0xff111111;
+            if (!active && !displayedMonth.equals(YearMonth.from(date))) {
+                textColor = Color.argb(115, Color.red(textColor), Color.green(textColor),
+                        Color.blue(textColor));
+            }
+            views.setTextColor(dateView, textColor);
 
             Intent select = new Intent(context, CalendarWeekWidget.class).setAction(SELECT_DATE)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)

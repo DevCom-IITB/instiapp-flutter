@@ -44,6 +44,17 @@ class DatesRowWidget extends StatelessWidget {
     final isToday = date.year == today.year &&
         date.month == today.month &&
         date.day == today.day;
+    final cellSize = Responsive.width(44, context);
+    const highlightColor = Color(0xFF306FDC);
+    final isInVisibleMonth = DateUtils.isSameMonth(
+      date,
+      calendarCubit.currentDate,
+    );
+    final dateColor = isSelected
+        ? Colors.white
+        : isToday
+            ? highlightColor
+            : Colors.black;
 
     return Expanded(
       child: Center(
@@ -55,38 +66,42 @@ class DatesRowWidget extends StatelessWidget {
               calendarCubit.selectDate(date);
               onDateSelected?.call(date);
             },
-            child: Container(
-              width: Responsive.width(44, context),
-              height: Responsive.width(44, context),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF306FDC)
-                    : Colors.transparent,
-                shape: BoxShape.circle,
-                border: (!isSelected && isToday)
-                    ? Border.all(
-                        color: const Color(0xFF306FDC),
-                        width: 1.5,
-                      )
-                    : null,
-              ),
-              child: Center(
-                child: Text(
-                  date.day.toString(),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isSelected
-                        ? Colors.white
-                        : isToday
-                            ? const Color(0xFF306FDC)
-                            : Colors.black,
-                    fontSize: Responsive.width(20, context),
-                    fontFamily: 'DM Sans',
-                    fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
-                    height: 1.01,
-                    letterSpacing: 0.32,
+            child: SizedBox.square(
+              dimension: cellSize,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (isSelected || isToday)
+                    Transform.translate(
+                      // DM Sans digits sit above the center of their line box.
+                      offset: Offset(0, -Responsive.width(3, context)),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: isSelected ? highlightColor : null,
+                          shape: BoxShape.circle,
+                          border: isSelected
+                              ? null
+                              : Border.all(color: highlightColor, width: 1.5),
+                        ),
+                      ),
+                    ),
+                  Center(
+                    child: Text(
+                      date.day.toString(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isInVisibleMonth || isSelected
+                            ? dateColor
+                            : dateColor.withValues(alpha: 0.45),
+                        fontSize: Responsive.width(20, context),
+                        fontFamily: 'DM Sans',
+                        fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
+                        height: 1.01,
+                        letterSpacing: 0.32,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

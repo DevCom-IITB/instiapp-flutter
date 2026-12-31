@@ -50,7 +50,7 @@ class _WeekCalendarScrollState extends State<WeekCalendarScroll> {
           int weekOffset = index - _initialPage;
           // weekOffset is 0 for current week, -1 for last week, 1 for next week
           print("Selected week offset: $weekOffset");
-          final visibleWeek = WeekDateUtils.getDaysOfWeek(weekOffset - 1);
+          final visibleWeek = WeekDateUtils.getDaysOfWeek(weekOffset);
           final focusDay = visibleWeek[3];
           widget.onVisibleDateChanged?.call(focusDay);
         },

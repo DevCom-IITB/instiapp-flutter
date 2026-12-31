@@ -9,6 +9,7 @@
     <string name="calendar_widget_syncing_week">Syncing calendar…</string>
     <string name="calendar_widget_no_events_today">No events today</string>
     <string name="calendar_widget_no_events">No events</string>
+    <string name="calendar_widget_today_marker">, today</string>
     <string name="calendar_widget_selected">, selected</string>
     <plurals name="calendar_widget_events">
         <item quantity="one">%d Event</item>
