@@ -1,4 +1,5 @@
 <resources>
+    <string name="mess_menu_widget_name">Mess menu</string>
     <string name="app_widget_description">Helps you display realtime mess menu on Homescreen!!</string>
     <string name="mess_widget_loading">Loading menu…</string>
     <string name="mess_widget_unavailable">Menu unavailable</string>

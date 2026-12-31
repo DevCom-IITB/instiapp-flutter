@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/calendar_widget_today"
+    android:previewImage="@drawable/calendar_widget_today_preview"
     android:minWidth="235dp"
     android:minHeight="128dp"
     android:targetCellWidth="4"

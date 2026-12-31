@@ -2,8 +2,8 @@
 <resources>
     <color name="calendar_widget_blue">#2C69DC</color>
     <dimen name="calendar_widget_event_gap">8dp</dimen>
-    <string name="calendar_widget_today_name">InstiApp Today</string>
-    <string name="calendar_widget_week_name">InstiApp Calendar</string>
+    <string name="calendar_widget_today_name">Today\'s Calendar</string>
+    <string name="calendar_widget_week_name">Calender</string>
     <string name="calendar_widget_open">Open app to sync</string>
     <string name="calendar_widget_syncing">Syncing today…</string>
     <string name="calendar_widget_syncing_week">Syncing calendar…</string>

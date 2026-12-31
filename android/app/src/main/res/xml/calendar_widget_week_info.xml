@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/calendar_widget_week"
+    android:previewImage="@drawable/calendar_widget_week_preview"
     android:minWidth="280dp"
     android:minHeight="235dp"
     android:targetCellWidth="4"
