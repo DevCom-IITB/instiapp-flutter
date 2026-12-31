@@ -6,12 +6,14 @@ import '../../blocs/new_calendar_bloc.dart';
 
 class DatesRowWidget extends StatelessWidget {
   final List<DateTime> datesArray;
+  final DateTime? visibleMonth;
   final int? selectedDateIndex; // Optional: index of the selected date
   final ValueChanged<DateTime>?
       onDateSelected; // Optional: callback when a date is selected
   const DatesRowWidget(
       {Key? key,
       required this.datesArray,
+      this.visibleMonth,
       this.selectedDateIndex,
       this.onDateSelected})
       : super(key: key);
@@ -48,7 +50,7 @@ class DatesRowWidget extends StatelessWidget {
     const highlightColor = Color(0xFF306FDC);
     final isInVisibleMonth = DateUtils.isSameMonth(
       date,
-      calendarCubit.currentDate,
+      visibleMonth ?? calendarCubit.currentDate,
     );
     final dateColor = isSelected
         ? Colors.white
@@ -72,17 +74,13 @@ class DatesRowWidget extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (isSelected || isToday)
-                    Transform.translate(
-                      // DM Sans digits sit above the center of their line box.
-                      offset: Offset(0, -Responsive.width(3, context)),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: isSelected ? highlightColor : null,
-                          shape: BoxShape.circle,
-                          border: isSelected
-                              ? null
-                              : Border.all(color: highlightColor, width: 1.5),
-                        ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: isSelected ? highlightColor : null,
+                        shape: BoxShape.circle,
+                        border: isSelected
+                            ? null
+                            : Border.all(color: highlightColor, width: 1.5),
                       ),
                     ),
                   Center(
@@ -97,6 +95,7 @@ class DatesRowWidget extends StatelessWidget {
                         fontFamily: 'DM Sans',
                         fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
                         height: 1.01,
+                        leadingDistribution: TextLeadingDistribution.even,
                         letterSpacing: 0.32,
                       ),
                     ),

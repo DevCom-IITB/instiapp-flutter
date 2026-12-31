@@ -1,6 +1,5 @@
 import 'package:InstiApp/src/components/calendarPage/monthViewWidget.dart';
 import 'package:flutter/material.dart';
-import 'package:InstiApp/src/utils/responsive.dart';
 
 class MonthCalendarScroll extends StatefulWidget {
   final ValueChanged<DateTime>? onDateSelected;
@@ -26,43 +25,33 @@ class _MonthCalendarScrollState extends State<MonthCalendarScroll> {
   @override
   void initState() {
     super.initState();
-    _pageController = widget.pageController ?? PageController(initialPage: _initialPage);
+    _pageController =
+        widget.pageController ?? PageController(initialPage: _initialPage);
   }
 
   @override
   void didUpdateWidget(covariant MonthCalendarScroll oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pageController != oldWidget.pageController) {
-      _pageController = widget.pageController ?? PageController(initialPage: _initialPage);
+      _pageController =
+          widget.pageController ?? PageController(initialPage: _initialPage);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: Responsive.width(300, context),
-      child: PageView.builder(
-        controller: _pageController,
-        onPageChanged: (int index) {
-          int monthOffset = index - _initialPage;
-          // monthOffset is 0 for current month, -1 for last month, 1 for next month
-          print("Selected month offset: $monthOffset");
-          final now = DateTime.now();
-          final visibleMonth = DateTime(now.year, now.month + monthOffset, 1);
-          widget.onVisibleDateChanged?.call(visibleMonth);
-        },
-        itemBuilder: (context, index) {
-          int monthOffset = index - _initialPage;
-          return _buildMonthWidget(monthOffset);
-        },
+    return PageView.builder(
+      controller: _pageController,
+      onPageChanged: (int index) {
+        final now = DateTime.now();
+        final visibleMonth =
+            DateTime(now.year, now.month + index - _initialPage);
+        widget.onVisibleDateChanged?.call(visibleMonth);
+      },
+      itemBuilder: (context, index) => MonthViewWidget(
+        monthOffset: index - _initialPage,
+        onDateSelected: widget.onDateSelected,
       ),
-    );
-  }
-
-  Widget _buildMonthWidget(int monthOffset) {
-    return MonthViewWidget(
-      monthOffset: monthOffset,
-      onDateSelected: widget.onDateSelected,
     );
   }
 }

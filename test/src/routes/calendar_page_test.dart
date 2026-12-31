@@ -7,6 +7,8 @@ import 'package:InstiApp/src/components/calendarPage/datesRowWidget.dart';
 import 'package:InstiApp/src/components/calendarPage/eventsSectionWidget.dart';
 import 'package:InstiApp/src/components/calendarPage/listView.dart';
 import 'package:InstiApp/src/components/calendarPage/monthGridCalendarScroll.dart';
+import 'package:InstiApp/src/components/calendarPage/monthViewScroll.dart';
+import 'package:InstiApp/src/components/calendarPage/monthViewWidget.dart';
 import 'package:InstiApp/src/components/calendarPage/weekViewScroll.dart';
 import 'package:InstiApp/src/routes/newCalendarPage.dart';
 import 'package:flutter/material.dart';
@@ -70,7 +72,7 @@ void main() {
     expect(opacityOf('2'), 1);
   });
 
-  testWidgets('short handle swipes switch between day and month views',
+  testWidgets('calendar handle opens the compact month before the event grid',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 917);
@@ -90,7 +92,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final handle = find.byType(DragHandleWidget);
+    final handleBar = find.descendant(
+      of: handle,
+      matching: find.byType(DecoratedBox),
+    );
     final week = find.byType(WeekCalendarScroll);
+    final compactMonth = find.byType(MonthCalendarScroll);
     final month = find.byType(MonthGridCalendarScroll);
     final events = find.byType(EventsSectionWidget);
     final selectedDay = tester.widget<EventsSectionWidget>(events).day;
@@ -103,24 +110,62 @@ void main() {
     }
 
     expect(week, findsOneWidget);
+    final dayHandleSize = tester.getSize(handle);
+    final dayHandleBarSize = tester.getSize(handleBar);
 
-    await tester.drag(handle, const Offset(0, 24));
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(compactMonth, findsOneWidget);
+    expect(week, findsNothing);
+    expect(month, findsNothing);
+    expect(events, findsOneWidget);
+    expect(tester.getSize(handle), dayHandleSize);
+    expect(tester.getSize(handleBar), dayHandleBarSize);
+
+    await tester.tap(handle);
     await tester.pumpAndSettle();
     expect(month, findsOneWidget);
-    expect(week, findsNothing);
+    expect(compactMonth, findsNothing);
     expect(events, findsNothing);
+    expect(tester.getSize(handle), dayHandleSize);
+    expect(tester.getSize(handleBar), dayHandleBarSize);
 
     await tester.drag(handle, const Offset(0, -24));
     await tester.pumpAndSettle();
+    expect(compactMonth, findsOneWidget);
     expect(month, findsNothing);
+
+    await tester.drag(handle, const Offset(0, -24));
+    await tester.pumpAndSettle();
+    expect(compactMonth, findsNothing);
     expect(week, findsOneWidget);
     expect(tester.widget<EventsSectionWidget>(events).day, selectedDay);
 
     await tester.drag(handle, const Offset(0, 24));
     await tester.pumpAndSettle();
-    expect(month, findsOneWidget);
+    expect(compactMonth, findsOneWidget);
+    expect(month, findsNothing);
+
+    await tester.drag(compactMonth, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    final nextMonth = DateTime(selectedDay.year, selectedDay.month + 1);
+    final cubit = tester
+        .element(compactMonth)
+        .getInheritedWidgetOfExactType<NewCalendarScope>()!
+        .notifier!;
+    expect(cubit.currentDate, nextMonth);
 
     await tester.drag(handle, const Offset(0, 24));
+    await tester.pumpAndSettle();
+    expect(month, findsOneWidget);
+    expect(compactMonth, findsNothing);
+    expect(cubit.currentDate, nextMonth);
+    expect(
+      tester.widget<MonthGridCalendarScroll>(month).pageController!.page,
+      10001,
+    );
+
+    await tester.tap(handle);
     await tester.pumpAndSettle();
     expect(week, findsOneWidget);
 
@@ -130,27 +175,29 @@ void main() {
     await tester.pump();
     expect(tester.getCenter(handle).dy, closeTo(dayPosition.dy + 90, 1));
     expect(opacityOfView(week), inExclusiveRange(0, 1));
-    expect(opacityOfView(month), 0);
 
-    await expandDrag.moveBy(const Offset(0, 210));
+    await expandDrag.moveBy(const Offset(0, 140));
     await tester.pump();
-    expect(opacityOfView(week), 0);
+    expect(compactMonth, findsOneWidget);
+    expect(opacityOfView(compactMonth), closeTo(1, 0.01));
+
+    await expandDrag.moveBy(const Offset(0, 150));
+    await tester.pump();
     expect(opacityOfView(month), inExclusiveRange(0, 1));
     await expandDrag.up();
     await tester.pumpAndSettle();
+    expect(month, findsOneWidget);
 
     final monthPosition = tester.getCenter(handle);
     final collapseDrag = await tester.startGesture(monthPosition);
     await collapseDrag.moveBy(const Offset(0, -90));
     await tester.pump();
     expect(tester.getCenter(handle).dy, closeTo(monthPosition.dy - 90, 1));
-    expect(opacityOfView(week), 0);
     expect(opacityOfView(month), inExclusiveRange(0, 1));
 
-    await collapseDrag.moveBy(const Offset(0, -210));
+    await collapseDrag.moveBy(const Offset(0, -190));
     await tester.pump();
-    expect(opacityOfView(month), 0);
-    expect(opacityOfView(week), inExclusiveRange(0, 1));
+    expect(opacityOfView(compactMonth), closeTo(1, 0.01));
     await collapseDrag.cancel();
     await tester.pumpAndSettle();
     expect(tester.getCenter(handle).dy, monthPosition.dy);
@@ -158,13 +205,50 @@ void main() {
     await tester.tapAt(const Offset(370, 26));
     await tester.pumpAndSettle();
     final menuFill = find.ancestor(
-      of: find.widgetWithText(PopupMenuItem<String>, 'Month'),
+      of: find.text('Month'),
       matching: find.byWidgetPredicate(
         (widget) =>
             widget is Material && widget.color == const Color(0xFFF6F6F6),
       ),
     );
     expect(menuFill, findsWidgets);
+  });
+
+  testWidgets('compact month includes the sixth week and dims adjacent dates',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(412, 917);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now();
+    final cubit = NewCalendarCubit(initialDate: DateTime(2026, 8, 10));
+    addTearDown(cubit.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NewCalendarScope(
+            cubit: cubit,
+            child: SizedBox(
+              height: 300,
+              child: MonthViewWidget(
+                monthOffset: (2026 - now.year) * 12 + 8 - now.month,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final weeks = find.byType(DatesRowWidget);
+    expect(weeks, findsNWidgets(6));
+    double opacityOf(String day) => tester
+        .widget<Text>(find.descendant(of: weeks.last, matching: find.text(day)))
+        .style!
+        .color!
+        .a;
+
+    expect(opacityOf('31'), 1);
+    expect(opacityOf('1'), closeTo(0.45, 0.01));
   });
 
   testWidgets('calendar list shows an up arrow after scrolling',
