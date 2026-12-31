@@ -123,7 +123,13 @@ class _ListViewWidgetState extends State<ListViewWidget> {
               controller: _scrollController,
               center: centerKey,
               slivers: [
-                SliverList.list(children: earlier.reversed.toList()),
+                // Measure earlier dates so scrolling to the top uses the full extent.
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: earlier,
+                  ),
+                ),
                 SliverList.list(key: centerKey, children: upcoming),
                 SliverToBoxAdapter(
                   child: SizedBox(height: Responsive.height(100, context)),
@@ -135,7 +141,8 @@ class _ListViewWidgetState extends State<ListViewWidget> {
         if (_showScrollToTop)
           Positioned(
             right: 16,
-            bottom: 16,
+            bottom: Responsive.height(32, context) +
+                MediaQuery.paddingOf(context).bottom,
             child: FloatingActionButton(
               heroTag: null,
               mini: true,
